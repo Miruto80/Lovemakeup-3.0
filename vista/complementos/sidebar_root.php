@@ -27,27 +27,27 @@
         </li>
 
          <li class="nav-item ">
-           <a class="nav-link <?= $pagina_actual == 'home' ? 'bg-activo' : '' ?>" href="#">
+           <a class="nav-link <?= $pagina_actual == 'backups' ? 'bg-activo' : '' ?>" href="?pagina=backups">
             <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
-              <i class="fa-solid fa-hard-drive text-sm texto-negro <?= $pagina_actual == 'home' ? 'text-white' : 'text-dark' ?>"></i>
+              <i class="fa-solid fa-hard-drive text-sm texto-negro <?= $pagina_actual == 'backups' ? 'text-white' : 'text-dark' ?>"></i>
             </div>
             <span class="nav-link-text ms-1 texto-negro">Backups</span>
           </a>
         </li>
 
          <li class="nav-item ">
-           <a class="nav-link <?= $pagina_actual == 'home' ? 'bg-activo' : '' ?>" href="#">
+           <a class="nav-link <?= $pagina_actual == 'base_datos' ? 'bg-activo' : '' ?>" href="?pagina=base_datos">
             <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
-              <i class="fa-solid fa-database text-sm texto-negro <?= $pagina_actual == 'home' ? 'text-white' : 'text-dark' ?>"></i>
+              <i class="fa-solid fa-database text-sm texto-negro <?= $pagina_actual == 'base_datos' ? 'text-white' : 'text-dark' ?>"></i>
             </div>
             <span class="nav-link-text ms-1 texto-negro">Base de datos</span>
           </a>
         </li>
 
         <li class="nav-item ">
-           <a class="nav-link <?= $pagina_actual == 'home' ? 'bg-activo' : '' ?>" href="#">
+           <a class="nav-link <?= $pagina_actual == 'auditoria' ? 'bg-activo' : '' ?>" href="?pagina=auditoria">
             <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
-              <i class="fa-solid fa-file-contract text-sm texto-negro <?= $pagina_actual == 'home' ? 'text-white' : 'text-dark' ?>"></i>
+              <i class="fa-solid fa-file-contract text-sm texto-negro <?= $pagina_actual == 'auditoria' ? 'text-white' : 'text-dark' ?>"></i>
             </div>
             <span class="nav-link-text ms-1 texto-negro">Auditoria</span>
           </a>
