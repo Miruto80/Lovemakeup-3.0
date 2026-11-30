@@ -5,9 +5,14 @@ namespace Seguridad;
 final class BackupWriteGate
 {
     private static $requestLock;
+    private static $backupRequestAuthorized = false;
 
     public static function guardRequest(): void
     {
+        if (self::$backupRequestAuthorized) {
+            return;
+        }
+
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         if (!in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             return;
@@ -45,6 +50,17 @@ final class BackupWriteGate
                 self::$requestLock = null;
             }
         });
+    }
+
+    public static function prepararEjecucionManual(): void
+    {
+        if (is_resource(self::$requestLock)) {
+            flock(self::$requestLock, LOCK_UN);
+            fclose(self::$requestLock);
+            self::$requestLock = null;
+        }
+
+        self::$backupRequestAuthorized = true;
     }
 
     private static function rejectDuringBackup(): void

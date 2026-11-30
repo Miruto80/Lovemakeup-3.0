@@ -19,6 +19,54 @@ if (($_SESSION['nombre_usuario'] ?? '') !== 'Desarrollador') {
 require_once 'verificarsession.php';
 
 $objBackups = new Backups();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+
+    $responder = static function (int $status, array $respuesta): void {
+        http_response_code($status);
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    };
+
+    $tokenSesion = $_SESSION['csrf_backups'] ?? '';
+    $tokenSolicitud = $_POST['csrf_token'] ?? '';
+    if (!is_string($tokenSesion) || !is_string($tokenSolicitud) || $tokenSesion === '' || !hash_equals($tokenSesion, $tokenSolicitud)) {
+        $responder(403, ['success' => false, 'message' => 'La sesión expiró. Recarga la página e inténtalo nuevamente.']);
+    }
+    if (($_POST['accion'] ?? '') !== 'ejecutar_manual') {
+        $responder(400, ['success' => false, 'message' => 'La acción solicitada no es válida.']);
+    }
+
+    \Seguridad\BackupWriteGate::prepararEjecucionManual();
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    if (function_exists('set_time_limit') && !set_time_limit(0)) {
+        $responder(500, [
+            'success' => false,
+            'message' => 'El servidor no permite mantener activa la solicitud el tiempo necesario para el respaldo. Usa la tarea programada.',
+        ]);
+    }
+
+    try {
+        $resultado = $objBackups->ejecutarProgramado();
+        $responder(200, [
+            'success' => true,
+            'type' => $resultado['type'],
+            'files' => $resultado['files'],
+            'message' => $resultado['message'],
+        ]);
+    } catch (\Throwable $e) {
+        error_log('Error al ejecutar respaldo manual: ' . $e->getMessage());
+        $responder(500, [
+            'success' => false,
+            'message' => $e->getMessage(),
+        ]);
+    }
+}
+
 if (isset($_GET['descargar'])) {
     $nombre = is_string($_GET['descargar']) ? $_GET['descargar'] : '';
     $ruta = $objBackups->obtenerRutaBackup($nombre);
@@ -43,6 +91,11 @@ if (isset($_GET['descargar'])) {
 
 $pagina_actual = 'backups';
 $errorBackups = null;
+$csrfToken = $_SESSION['csrf_backups'] ?? '';
+if (!is_string($csrfToken) || $csrfToken === '') {
+    $csrfToken = bin2hex(random_bytes(32));
+    $_SESSION['csrf_backups'] = $csrfToken;
+}
 try {
     $respaldos = $objBackups->listarBackups();
     $ultimaEjecucion = $objBackups->obtenerUltimaEjecucion();
@@ -54,16 +107,5 @@ try {
     $cronogramaBackups = [];
     $errorBackups = $e->getMessage();
 }
-
-$scriptBackup = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'run_database_backups.php';
-$phpCli = PHP_BINARY;
-if (PHP_OS_FAMILY === 'Windows') {
-    $phpCliXampp = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . 'php.exe';
-    if (is_file($phpCliXampp)) {
-        $phpCli = $phpCliXampp;
-    }
-}
-$comandoWindows = '"' . $phpCli . '" "' . $scriptBackup . '"';
-$comandoHostinger = 'php /home/USUARIO/domains/DOMINIO/public_html/scripts/run_database_backups.php';
 
 require_once 'vista/root/backups.php';
