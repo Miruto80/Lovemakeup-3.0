@@ -3,6 +3,7 @@
 namespace LoveMakeup\Proyecto\Modelo;
 
 use LoveMakeup\Proyecto\Config\Conexion;
+use PDO;
 use RuntimeException;
 use Throwable;
 
@@ -21,6 +22,11 @@ class Backups extends Conexion
         $cronograma = self::obtenerMapaCronograma($cronograma);
         $dia = (int) $fecha->format('w');
         return self::validarTipoCronograma($cronograma[$dia] ?? null, $dia);
+    }
+
+    public static function requiereOmitirGtids(string $versionServidor): bool
+    {
+        return stripos($versionServidor, 'mariadb') === false;
     }
 
     public static function obtenerCronograma(): array
@@ -63,6 +69,22 @@ class Backups extends Conexion
         }
 
         return null;
+    }
+
+    public static function esFechaFullCadenaCompatible(
+        string $fechaCadena,
+        string $fechaFullProgramada,
+        \DateTimeInterface $fechaActual
+    ): bool {
+        foreach ([$fechaCadena, $fechaFullProgramada] as $fecha) {
+            $fechaParseada = \DateTimeImmutable::createFromFormat('!Y-m-d', $fecha, $fechaActual->getTimezone());
+            if ($fechaParseada === false || $fechaParseada->format('Y-m-d') !== $fecha) {
+                return false;
+            }
+        }
+
+        return $fechaCadena >= $fechaFullProgramada
+            && $fechaCadena <= $fechaActual->format('Y-m-d');
     }
 
     private static function obtenerMapaCronograma(?array $cronograma = null): array
@@ -367,8 +389,16 @@ class Backups extends Conexion
         if ($fechaFullEsperada === null) {
             throw new RuntimeException('No hay un día FULL configurado en los últimos siete días; no se puede continuar la cadena incremental.');
         }
-        if ($estado === null || ($estado['full_date'] ?? '') !== $fechaFullEsperada) {
-            throw new RuntimeException('No existe el respaldo FULL más reciente (' . $fechaFullEsperada . '); no se puede continuar la cadena incremental.');
+        $fechaFullCadena = is_array($estado) && is_string($estado['full_date'] ?? null)
+            ? $estado['full_date']
+            : '';
+        if (
+            !is_array($estado)
+            || !self::esFechaFullCadenaCompatible($fechaFullCadena, $fechaFullEsperada, $hoy)
+        ) {
+            throw new RuntimeException(
+                'No existe un respaldo FULL válido del ' . $fechaFullEsperada . ' o posterior para la cadena incremental.'
+            );
         }
         if (!is_array($estado['full_files'] ?? null) || !is_array($estado['incremental_files'] ?? null)) {
             throw new RuntimeException('El manifiesto de la cadena incremental está dañado.');
@@ -388,14 +418,14 @@ class Backups extends Conexion
             if (
                 $datosFull !== null
                 && $datosFull['tipo'] === 'FULL'
-                && substr($datosFull['fecha'], 0, 10) === $fechaFullEsperada
+                && substr($datosFull['fecha'], 0, 10) === $fechaFullCadena
                 && array_key_exists($datosFull['base_datos'], $fullPorBase)
             ) {
                 $fullPorBase[$datosFull['base_datos']] = true;
             }
         }
         if (in_array(false, $fullPorBase, true)) {
-            throw new RuntimeException('La cadena no contiene el respaldo full del domingo para ambas bases de datos.');
+            throw new RuntimeException('La cadena no contiene el respaldo FULL válido para ambas bases de datos.');
         }
 
         $inicioFile = $estado['file'] ?? '';
@@ -413,6 +443,8 @@ class Backups extends Conexion
         }
 
         $logsRango = array_slice($logs, $indiceInicio, $indiceFin - $indiceInicio + 1);
+        $versionServidor = (string) $this->getConex1()->getAttribute(PDO::ATTR_SERVER_VERSION);
+        $opcionesGtid = self::requiereOmitirGtids($versionServidor) ? ['--skip-gtids'] : [];
         $marcaTiempo = date('Y-m-d_H-i-s');
         $generados = [];
 
@@ -439,7 +471,7 @@ class Backups extends Conexion
                     '--defaults-extra-file=' . $optionFile,
                     '--read-from-remote-server',
                     '--host=' . DB_HOSTL,
-                    '--skip-gtids',
+                ], $opcionesGtid, [
                     '--database=' . $base,
                     '--start-position=' . $inicioPosicion,
                     '--stop-position=' . $fin['position'],
@@ -736,7 +768,12 @@ class Backups extends Conexion
         }
         $datos = json_decode($contenido, true);
         if (!is_array($datos)) {
-            throw new RuntimeException('El archivo de estado del respaldo tiene un formato inválido.');
+            $detalle = $contenido === ''
+                ? 'El archivo está vacío.'
+                : 'JSON inválido: ' . json_last_error_msg();
+            throw new RuntimeException(
+                'El archivo de estado del respaldo ' . basename($ruta) . ' tiene un formato inválido. ' . $detalle
+            );
         }
 
         return $datos;
@@ -757,7 +794,11 @@ class Backups extends Conexion
     private function escribirTextoAtomico(string $ruta, string $contenido): void
     {
         $temporal = $ruta . '.' . uniqid('', true) . '.tmp';
-        if (file_put_contents($temporal, $contenido, LOCK_EX) === false) {
+        $bytesEscritos = file_put_contents($temporal, $contenido, LOCK_EX);
+        if ($bytesEscritos === false || $bytesEscritos !== strlen($contenido)) {
+            if (is_file($temporal)) {
+                @unlink($temporal);
+            }
             throw new RuntimeException('No se pudo guardar el estado del respaldo.');
         }
         if (!@rename($temporal, $ruta)) {

@@ -15,6 +15,12 @@ class BackupsTest extends TestCase
         self::assertSame('INCREMENTAL', Backups::obtenerTipoProgramado(new DateTimeImmutable('2026-12-05T23:00:00-04:00')));
     }
 
+    public function testMariaDbDoesNotReceiveUnsupportedSkipGtidsOption(): void
+    {
+        self::assertFalse(Backups::requiereOmitirGtids('10.4.32-MariaDB-log'));
+        self::assertTrue(Backups::requiereOmitirGtids('8.0.36'));
+    }
+
     public function testWeeklyScheduleCanChooseFullDaysAndSequentialBase(): void
     {
         $cronograma = [
@@ -47,6 +53,21 @@ class BackupsTest extends TestCase
         Backups::obtenerTipoProgramado(
             new DateTimeImmutable('2026-11-29T23:00:00-04:00'),
             [0 => 'SEQUENTIAL', 1 => 'INCREMENTAL', 2 => 'INCREMENTAL', 3 => 'INCREMENTAL', 4 => 'INCREMENTAL', 5 => 'INCREMENTAL', 6 => 'INCREMENTAL']
+        );
+    }
+
+    public function testNewerFullChainCanSupersedeScheduledFullDate(): void
+    {
+        $today = new DateTimeImmutable('2026-11-29T22:00:00-04:00');
+
+        self::assertTrue(
+            Backups::esFechaFullCadenaCompatible('2026-11-29', '2026-11-25', $today)
+        );
+        self::assertFalse(
+            Backups::esFechaFullCadenaCompatible('2026-11-24', '2026-11-25', $today)
+        );
+        self::assertFalse(
+            Backups::esFechaFullCadenaCompatible('2026-11-30', '2026-11-25', $today)
         );
     }
 
