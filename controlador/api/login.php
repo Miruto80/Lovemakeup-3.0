@@ -1,4 +1,9 @@
 <?php
+if (!defined('API_CONSUME')) {
+    define('API_CONSUME', true);
+}
+require_once __DIR__ . '/../../assets/ajuste/validaciones.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -6,6 +11,7 @@ header('Access-Control-Allow-Headers: Content-Type');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
+    registrarConsumoLog(200);
     exit;
 }
 
@@ -34,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Retry-After: ' . $reintentarEn);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['respuesta' => 0, 'accion' => 'error', 'text' => $mensaje429]);
+        registrarConsumoLog(429);
         exit;
     }
 } 
@@ -43,6 +50,7 @@ $privateKeyPath = __DIR__ . '/../../config/jwt_private.pem';
 if (!file_exists($privateKeyPath)) {
     http_response_code(500);
     echo json_encode(['error' => 'Private key not found. Configure jwt_private.pem in config/']);
+    registrarConsumoLog(500);
     exit;
 }
 
@@ -56,6 +64,7 @@ function base64url_encode($data) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['error' => 'Method not allowed']);
+    registrarConsumoLog(405);
     exit;
 }
 
@@ -66,11 +75,9 @@ $dataJson = json_decode($body, true);
 if (!$dataJson || !isset($dataJson['usuario']) || !isset($dataJson['clave']) || !isset($dataJson['tipo_documento'])) {
     http_response_code(400);
     echo json_encode(['respuesta' => 0, 'mensaje' => 'Datos incompletos o JSON inválido']);
+    registrarConsumoLog(400);
     exit;
 }
-
-require_once __DIR__ . '/../../assets/ajuste/validaciones.php';
-
 
 $objlogin = new Login();
 
@@ -93,6 +100,7 @@ $objlogin = new Login();
         if (isset($bloqueado['respuesta']) && $bloqueado['respuesta'] == 0) {
             http_response_code(403);
             echo json_encode(['respuesta' => 0, 'mensaje' => 'Lo sentimos, su cuenta está Bloqueada.']);
+            registrarConsumoLog(403);
             exit;
             
         }
@@ -118,6 +126,7 @@ $objlogin = new Login();
                 if ((int)$resultado->estatus === 2) {
                     http_response_code(403);
                     echo json_encode(['respuesta' => 0, 'mensaje' => 'Lo sentimos, su cuenta está suspendida.']);
+                    registrarConsumoLog(403);
                     exit;
                 }
 
@@ -128,6 +137,7 @@ $objlogin = new Login();
                     if ($privKeyId === false) {
                         http_response_code(500);
                         echo json_encode(['error' => 'Invalid private key configuration']);
+                        registrarConsumoLog(500);
                         exit;
                     }
 
@@ -173,16 +183,19 @@ $objlogin = new Login();
                             'rol'      => $resultado->nombre_rol
                         ]
                     ]);
+                    registrarConsumoLog(200);
                     exit;
                 }
             } else {
                 http_response_code(401);
                 echo json_encode(['respuesta' => 0, 'mensaje' => 'Cédula y/o Clave inválida.']);
+                registrarConsumoLog(401);
                 exit;
             }
 
         } catch (Exception $e) {
             http_response_code(500);
             echo json_encode(['respuesta' => 0, 'mensaje' => $e->getMessage()]);
+            registrarConsumoLog(500);
         }
 ?>
