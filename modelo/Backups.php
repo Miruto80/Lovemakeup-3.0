@@ -656,7 +656,7 @@ class Backups extends Conexion
 
     private function obtenerBasesDatos(): array
     {
-        $bases = [DB_NAME_1L, DB_NAME_2L];
+        $bases = [DB_NAME_1, DB_NAME_2];
         foreach ($bases as $base) {
             if (!is_string($base) || !preg_match('/^[A-Za-z0-9_]+$/D', $base)) {
                 throw new RuntimeException('El nombre configurado de una base de datos no es válido para respaldar.');
