@@ -30,8 +30,8 @@
         <div class="card mb-4">
           <div class="card-header pb-0 div-principal">
             <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
-              <h4 class="mb-0 texto-quinto">
-                <i class="fas fa-file-contract text-primary me-2" aria-hidden="true"></i>Logs de consumo de la API
+              <h4 class="mb-0 texto-negro">
+                <i class="fas fa-file-contract texto-rosa me-2" aria-hidden="true"></i>Logs de consumo de la API
               </h4>
               <button type="button" class="btn btn-info btn-sm mb-0" id="actualizarLogs">
                 <i class="fas fa-rotate me-1" aria-hidden="true"></i> Actualizar
@@ -39,7 +39,7 @@
             </div>
           </div>
 
-          <div class="card-body">
+          <div class="card-body dic">
             <div id="logsError" class="alert alert-danger d-none" role="alert"></div>
             <div id="logsLoading" class="text-center text-muted py-3 d-none" role="status">
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
@@ -47,22 +47,27 @@
             </div>
             <div class="row g-3">
               <div class="col-12 col-lg-5">
-                <div id="logsList" class="list-group"></div>
+                <label for="buscarLogs" class="form-label">Buscar logs</label>
+                <input type="search" class="form-control mb-3" id="buscarLogs" placeholder="Buscar por nombre de archivo..." autocomplete="off">
+                <div class="border rounded" style="max-height: 60vh; overflow-y: auto;">
+                  <div id="logsList" class="list-group"></div>
+                </div>
                 <p id="logsEmpty" class="text-muted text-center py-3 d-none">No hay archivos de log disponibles.</p>
+                <p id="logsNoResults" class="text-muted text-center py-3 d-none">No se encontraron logs con ese nombre.</p>
               </div>
-              <div class="col-12 col-lg-7">
-                <div class="card h-100 border">
-                  <div class="card-header d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+              <div class="col-12 col-lg-7 ">
+                <div class="card h-100 border ">
+                  <div class="card-header d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 div-principal">
                     <strong id="logPreviewName" class="text-break">Selecciona un archivo para visualizarlo.</strong>
                     <button type="button" class="btn btn-success btn-sm mb-0 flex-shrink-0" id="descargarLog" disabled>
                       <i class="fas fa-download me-1" aria-hidden="true"></i> Descargar
                     </button>
                   </div>
-                  <div class="card-body">
-                    <div id="logPreviewNotice" class="alert alert-warning py-2 d-none" role="status">
+                  <div class="card-body div-principal">
+                    <div id="logPreviewNotice" class="alert alert-warning py-2 d-none div-principal" role="status">
                       Vista previa limitada a las últimas 512 KB. Descarga el archivo para ver el contenido completo.
                     </div>
-                    <pre id="logPreview" class="bg-light border rounded p-3 mb-0" style="min-height: 18rem; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;">Selecciona un archivo de la lista.</pre>
+                    <pre id="logPreview" class="bg-light border rounded p-3 mb-0 dic" style="min-height: 18rem; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;">Selecciona un archivo de la lista.</pre>
                   </div>
                 </div>
               </div>
@@ -74,6 +79,6 @@
   </div>
 
   <?php include 'vista/complementos/footer_root.php' ?>
-<script src="assets/js/auditoria.js?v=1"></script>
+<script src="assets/js/auditoria.js?v=2"></script>
 </body>
 </html>
