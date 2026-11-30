@@ -21,5 +21,5 @@
 
 <script src="assets/driver.js/dist/driver.js.iife.js"></script>
 
-<script src="assets/js/loader.js"></script>
+<script src="assets/js/loader.js?v=<?php echo filemtime(__DIR__ . '/../../assets/js/loader.js') ?>"></script>
 
