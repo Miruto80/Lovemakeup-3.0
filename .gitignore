@@ -23,3 +23,5 @@ passconfig.env
 /config/ai_private.pem
 
 seguridad/data/
+
+/logs/
