@@ -5,7 +5,11 @@ if (session_status() === PHP_SESSION_NONE) {
 $angelBasePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 $angelApiUrl = $angelBasePath . '/controlador/api/chat.php';
 $angelAvatarUrl = 'assets/img/angel2.png?v=' . filemtime(__DIR__ . '/../../assets/img/angel2.png');
-$angelUsuarioLogueado = !empty($_SESSION['id']);
+$angelUsuarioId = $_SESSION['id'] ?? null;
+$angelUsuarioLogueado = !empty($angelUsuarioId);
+$angelStorageScope = $angelUsuarioLogueado
+    ? hash('sha256', (string) $angelUsuarioId)
+    : 'invitado';
 ?>
 
 <!-- CONTENEDOR DEL WIDGET -->
@@ -118,6 +122,8 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
   const ANGEL_API_URL = <?= json_encode($angelApiUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   const ANGEL_AVATAR_URL = <?= json_encode($angelAvatarUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   const ANGEL_USUARIO_LOGUEADO = <?= json_encode($angelUsuarioLogueado); ?>;
+  const ANGEL_HISTORIAL_STORAGE_KEY = 'angel_historial_' + <?= json_encode($angelStorageScope, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  const MENSAJE_BIENVENIDA = '¡Hola! Soy Angel, Asesor de Belleza. ¿En qué puedo ayudarte hoy?';
 
   const MAX_IMAGENES = 3;
   const MAX_RESPUESTAS_INVITADO = 3;
@@ -137,13 +143,45 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
   const imageInput = document.getElementById('imageInput');
   const imagePreview = document.getElementById('imagePreview');
 
-  const historialConversacion = [
-    { role: 'assistant', content: '¡Hola! Soy Angel, Asesor de Belleza. ¿En qué puedo ayudarte hoy?' }
-  ];
+  function cargarHistorialConversacion() {
+    const historialInicial = [{ role: 'assistant', content: MENSAJE_BIENVENIDA }];
+
+    try {
+      const historialGuardado = sessionStorage.getItem(ANGEL_HISTORIAL_STORAGE_KEY);
+      if (!historialGuardado) return historialInicial;
+
+      const historial = JSON.parse(historialGuardado);
+      const esMensajeValido = (mensaje) =>
+        mensaje &&
+        (mensaje.role === 'user' || mensaje.role === 'assistant') &&
+        typeof mensaje.content === 'string';
+
+      if (!Array.isArray(historial) || !historial.every(esMensajeValido)) {
+        throw new Error('El historial guardado tiene un formato inválido.');
+      }
+
+      const mensajes = historial.filter((mensaje) => mensaje.content.trim()).slice(-12);
+      return mensajes.length > 0 ? mensajes : historialInicial;
+    } catch (error) {
+      console.error('No se pudo restaurar el historial de Ángel:', error);
+      try {
+        sessionStorage.removeItem(ANGEL_HISTORIAL_STORAGE_KEY);
+      } catch (errorLimpieza) {
+        console.error('No se pudo limpiar el historial inválido de Ángel:', errorLimpieza);
+      }
+      return historialInicial;
+    }
+  }
+
+  const historialConversacion = cargarHistorialConversacion();
 
   let imagePreviewUrls = [];
   let archivosImagenesSeleccionados = [];
-  let respuestasInvitado = 0;
+  let respuestasInvitado = ANGEL_USUARIO_LOGUEADO
+    ? 0
+    : historialConversacion.filter(
+      (mensaje) => mensaje.role === 'assistant' && mensaje.content !== MENSAJE_BIENVENIDA
+    ).length;
   let limiteInvitadoAlcanzado = false;
   let enviandoMensaje = false;
 
@@ -222,6 +260,20 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
     row.appendChild(bubble);
     chatBody.appendChild(row);
     chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  function restaurarMensajesConversacion() {
+    historialConversacion.forEach((mensaje, index) => {
+      if (
+        index === 0 &&
+        mensaje.role === 'assistant' &&
+        mensaje.content === MENSAJE_BIENVENIDA
+      ) {
+        return;
+      }
+
+      añadirmensaje(mensaje.content, mensaje.role === 'assistant' ? 'bot' : 'user');
+    });
   }
 
   function añadirmensajeConImagenes(text, imagenes) {
@@ -412,9 +464,11 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
   }
 
   // FUNCIONALIDAD PRINCIPAL DE ENVÍO
-  function limitarChatInvitado() {
+  function limitarChatInvitado(mostrarAviso = true) {
     limiteInvitadoAlcanzado = true;
-    añadirmensaje('Necesitas iniciar sesión para seguir consultando con Ángel.', 'bot');
+    if (mostrarAviso) {
+      añadirmensaje('Necesitas iniciar sesión para seguir consultando con Ángel.', 'bot');
+    }
     userInput.disabled = true;
     userInput.placeholder = 'Inicia sesión para continuar';
     sendBtn.disabled = true;
@@ -490,6 +544,14 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
       if (historialConversacion.length > 12) {
         historialConversacion.splice(0, historialConversacion.length - 12);
       }
+      try {
+        sessionStorage.setItem(
+          ANGEL_HISTORIAL_STORAGE_KEY,
+          JSON.stringify(historialConversacion)
+        );
+      } catch (error) {
+        console.error('No se pudo guardar el historial de Ángel en esta pestaña:', error);
+      }
 
       if (!ANGEL_USUARIO_LOGUEADO) {
         respuestasInvitado += 1;
@@ -517,5 +579,9 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
   imageInput.addEventListener('change', (e) => procesarSeleccionImagenes(e.target.files));
 
   // Estado inicial
+  restaurarMensajesConversacion();
+  if (!ANGEL_USUARIO_LOGUEADO && respuestasInvitado >= MAX_RESPUESTAS_INVITADO) {
+    limitarChatInvitado(false);
+  }
   actualizarEstadoBotonEnviar();
 </script>
