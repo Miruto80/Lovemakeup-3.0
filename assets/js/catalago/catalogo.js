@@ -367,6 +367,20 @@ function openModal(element) {
     }
 }
 
+document.addEventListener("DOMContentLoaded", () => {
+    const url = new URL(window.location.href);
+    const idProducto = Number(url.searchParams.get('angel_producto'));
+    if (!Number.isSafeInteger(idProducto) || idProducto < 1) return;
+
+    const tarjeta = Array.from(document.querySelectorAll('.product-item[data-id]'))
+        .find((elemento) => Number(elemento.dataset.id) === idProducto);
+    if (tarjeta && document.getElementById('productDetailModal')) {
+        openModal(tarjeta);
+        url.searchParams.delete('angel_producto');
+        window.history.replaceState({}, document.title, url);
+    }
+});
+
 // Función para cerrar el modal
 function closeProductModal() {
     const modal = document.getElementById('productDetailModal');

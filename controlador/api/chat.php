@@ -216,4 +216,26 @@ if (!is_array($responseData) || !is_string($responseData['respuesta'] ?? null)) 
     responderChat(502, ['detail' => 'El servicio de Ángel devolvió una respuesta inválida.']);
 }
 
-responderChat(200, ['respuesta' => $responseData['respuesta']]);
+$productosRespuesta = [];
+foreach (array_slice(
+    is_array($responseData['productos'] ?? null) ? $responseData['productos'] : [],
+    0,
+    5
+) as $producto) {
+    $idProducto = is_array($producto)
+        ? filter_var($producto['id'] ?? null, FILTER_VALIDATE_INT)
+        : false;
+    $nombreProducto = is_array($producto) ? ($producto['nombre'] ?? null) : null;
+
+    if ($idProducto !== false && $idProducto > 0 && is_string($nombreProducto) && trim($nombreProducto) !== '') {
+        $productosRespuesta[] = [
+            'id' => $idProducto,
+            'nombre' => trim($nombreProducto),
+        ];
+    }
+}
+
+responderChat(200, [
+    'respuesta' => $responseData['respuesta'],
+    'productos' => $productosRespuesta,
+]);
