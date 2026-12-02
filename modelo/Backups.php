@@ -254,14 +254,14 @@ class Backups extends Conexion
 
             $bases = $this->obtenerBasesDatos();
             $dumpTool = $this->buscarEjecutable('MYSQLDUMP_PATH', ['mysqldump', 'mariadb-dump']);
-            $binlogTool = $this->buscarEjecutable('MYSQLBINLOG_PATH', ['mysqlbinlog', 'mariadb-binlog']);
-            $this->validarFormatoBinlog();
             $optionFile = $this->crearArchivoCredenciales();
 
             $tipo = self::obtenerTipoProgramado(new \DateTimeImmutable('now'));
             if ($tipo === 'FULL') {
                 $archivos = $this->crearFull($bases, $dumpTool, $optionFile, $temporales, $finales);
             } else {
+                $this->validarFormatoBinlog();
+                $binlogTool = $this->buscarEjecutable('MYSQLBINLOG_PATH', ['mysqlbinlog', 'mariadb-binlog']);
                 $archivos = $this->crearIncrementales($bases, $binlogTool, $optionFile, $temporales, $finales);
             }
 
@@ -331,7 +331,6 @@ class Backups extends Conexion
 
     private function crearFull(array $bases, string $dumpTool, string $optionFile, array &$temporales, array &$finales): array
     {
-        $this->obtenerPosicionBinlog();
         $marcaTiempo = date('Y-m-d_H-i-s');
         $generados = [];
 
@@ -362,7 +361,7 @@ class Backups extends Conexion
             $generados[] = ['temporal' => $temporal, 'destino' => $destino, 'nombre' => $nombre];
         }
 
-        $posicion = $this->obtenerPosicionBinlog();
+        $posicion = $this->obtenerPosicionBinlogOpcional();
         foreach ($generados as $archivo) {
             if (!@rename($archivo['temporal'], $archivo['destino'])) {
                 throw new RuntimeException('No se pudo publicar un respaldo completo.');
@@ -372,13 +371,30 @@ class Backups extends Conexion
 
         $this->escribirJsonAtomico($this->directorio . DIRECTORY_SEPARATOR . '.chain-state.json', [
             'full_date' => date('Y-m-d'),
-            'file' => $posicion['file'],
-            'position' => $posicion['position'],
+            'file' => $posicion['file'] ?? null,
+            'position' => $posicion['position'] ?? null,
             'full_files' => array_column($generados, 'nombre'),
             'incremental_files' => [],
         ]);
 
         return array_column($generados, 'nombre');
+    }
+
+    private function obtenerPosicionBinlogOpcional(): ?array
+    {
+        try {
+            $consulta = $this->getConex1()->query("SHOW VARIABLES LIKE 'log_bin'");
+            $logBin = $consulta->fetch();
+            if (!is_array($logBin) || strtoupper((string) ($logBin['Value'] ?? '')) !== 'ON') {
+                error_log('Respaldo FULL creado sin punto de control: los binlogs no están habilitados.');
+                return null;
+            }
+
+            return $this->obtenerPosicionBinlog();
+        } catch (\PDOException | RuntimeException $e) {
+            error_log('Respaldo FULL creado sin punto de control de binlog: ' . $e->getMessage());
+            return null;
+        }
     }
 
     private function crearIncrementales(array $bases, string $binlogTool, string $optionFile, array &$temporales, array &$finales): array
@@ -430,8 +446,11 @@ class Backups extends Conexion
 
         $inicioFile = $estado['file'] ?? '';
         $inicioPosicion = filter_var($estado['position'] ?? null, FILTER_VALIDATE_INT);
-        if (!is_string($inicioFile) || $inicioFile === '' || $inicioPosicion === false || $inicioPosicion < 4) {
+        if (!is_string($inicioFile)) {
             throw new RuntimeException('El punto de control incremental está dañado.');
+        }
+        if ($inicioFile === '' || $inicioPosicion === false || $inicioPosicion < 4) {
+            throw new RuntimeException('El respaldo FULL no tiene un punto de control de binlog; no se puede continuar la cadena incremental.');
         }
 
         $fin = $this->obtenerPosicionBinlog();
