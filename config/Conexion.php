@@ -28,6 +28,10 @@ class Conexion {
     }
 
     private function crearConexion($baseDatos, $usuario, $clave) {
+        if (PHP_SAPI !== 'cli') {
+            \Seguridad\BackupWriteGate::guardRequest();
+        }
+
         try {
             $conexion = new \PDO(
                 "mysql:host=" . DB_HOST . ";dbname=" . $baseDatos . ";charset=utf8mb4",

@@ -4,6 +4,9 @@ passconfig.env
 # Dependencias de Composer
 /vendor/
 
+# Logs API
+/logs/
+
 # Postman
 /.postman/
 /postman

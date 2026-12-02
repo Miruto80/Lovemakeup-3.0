@@ -2,6 +2,10 @@
 
   "use strict";
  var initPreloader = function() {
+  if (!$('.preloader-wrapper').length) {
+   return;
+  }
+
   $('body').addClass('preloader-site');
 
   function hidePreloader() {
