@@ -203,7 +203,7 @@ class Backups extends Conexion
 
         $bloqueoAdquirido = false;
         $markerCreado = false;
-        $optionFile = null;
+        $optionFiles = [];
         $temporales = [];
         $finales = [];
         $cadenaCapturada = false;
@@ -254,15 +254,21 @@ class Backups extends Conexion
 
             $bases = $this->obtenerBasesDatos();
             $dumpTool = $this->buscarEjecutable('MYSQLDUMP_PATH', ['mysqldump', 'mariadb-dump']);
-            $optionFile = $this->crearArchivoCredenciales();
+            $usuariosPorBase = [
+                DB_NAME_1 => DB_USER,
+                DB_NAME_2 => DB_USER_2,
+            ];
+            foreach ($bases as $base) {
+                $optionFiles[$base] = $this->crearArchivoCredenciales($usuariosPorBase[$base]);
+            }
 
             $tipo = self::obtenerTipoProgramado(new \DateTimeImmutable('now'));
             if ($tipo === 'FULL') {
-                $archivos = $this->crearFull($bases, $dumpTool, $optionFile, $temporales, $finales);
+                $archivos = $this->crearFull($bases, $dumpTool, $optionFiles, $temporales, $finales);
             } else {
                 $this->validarFormatoBinlog();
                 $binlogTool = $this->buscarEjecutable('MYSQLBINLOG_PATH', ['mysqlbinlog', 'mariadb-binlog']);
-                $archivos = $this->crearIncrementales($bases, $binlogTool, $optionFile, $temporales, $finales);
+                $archivos = $this->crearIncrementales($bases, $binlogTool, $optionFiles, $temporales, $finales);
             }
 
             if (!@unlink($markerPath)) {
@@ -314,8 +320,10 @@ class Backups extends Conexion
 
             throw $e;
         } finally {
-            if ($optionFile !== null && is_file($optionFile)) {
-                @unlink($optionFile);
+            foreach ($optionFiles as $optionFile) {
+                if (is_file($optionFile)) {
+                    @unlink($optionFile);
+                }
             }
             if ($markerCreado && is_file($markerPath)) {
                 if (!@unlink($markerPath)) {
@@ -329,7 +337,7 @@ class Backups extends Conexion
         }
     }
 
-    private function crearFull(array $bases, string $dumpTool, string $optionFile, array &$temporales, array &$finales): array
+    private function crearFull(array $bases, string $dumpTool, array $optionFiles, array &$temporales, array &$finales): array
     {
         $marcaTiempo = date('Y-m-d_H-i-s');
         $generados = [];
@@ -342,7 +350,7 @@ class Backups extends Conexion
 
             $comando = [
                 $dumpTool,
-                '--defaults-extra-file=' . $optionFile,
+                '--defaults-extra-file=' . $optionFiles[$base],
                 '--single-transaction',
                 '--routines',
                 '--triggers',
@@ -397,7 +405,7 @@ class Backups extends Conexion
         }
     }
 
-    private function crearIncrementales(array $bases, string $binlogTool, string $optionFile, array &$temporales, array &$finales): array
+    private function crearIncrementales(array $bases, string $binlogTool, array $optionFiles, array &$temporales, array &$finales): array
     {
         $estado = $this->leerJson($this->directorio . DIRECTORY_SEPARATOR . '.chain-state.json');
         $hoy = new \DateTimeImmutable('today');
@@ -487,9 +495,9 @@ class Backups extends Conexion
             } else {
                 $comando = array_merge([
                     $binlogTool,
-                    '--defaults-extra-file=' . $optionFile,
+                    '--defaults-extra-file=' . $optionFiles[$base],
                     '--read-from-remote-server',
-                    '--host=' . DB_HOSTL,
+                    '--host=' . DB_HOST,
                 ], $opcionesGtid, [
                     '--database=' . $base,
                     '--start-position=' . $inicioPosicion,
@@ -640,7 +648,7 @@ class Backups extends Conexion
         gzclose($gzip);
     }
 
-    private function crearArchivoCredenciales(): string
+    private function crearArchivoCredenciales(string $usuario): string
     {
         $ruta = tempnam(sys_get_temp_dir(), 'lmk_backup_');
         if ($ruta === false) {
@@ -648,9 +656,9 @@ class Backups extends Conexion
         }
 
         $contenido = "[client]\n"
-            . 'host=' . $this->valorOptionFile(DB_HOSTL) . "\n"
-            . 'user=' . $this->valorOptionFile(DB_USERL) . "\n"
-            . 'password=' . $this->valorOptionFile(DB_PASSL) . "\n";
+            . 'host=' . $this->valorOptionFile(DB_HOST) . "\n"
+            . 'user=' . $this->valorOptionFile($usuario) . "\n"
+            . 'password=' . $this->valorOptionFile(DB_PASS) . "\n";
         if (file_put_contents($ruta, $contenido, LOCK_EX) === false) {
             @unlink($ruta);
             throw new RuntimeException('No se pudo preparar el acceso seguro a MySQL.');
