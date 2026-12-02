@@ -357,6 +357,17 @@ body {
     border: 1px solid #fce7f3;
 }
 
+.chat-product-link {
+    color: #d81b60;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.chat-product-link:hover {
+    color: #ad1457;
+}
+
 /* Contenedor de imágenes dentro de la burbuja */
 .bubble-images-grid {
     display: flex;

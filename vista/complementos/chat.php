@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 $angelBasePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 $angelApiUrl = $angelBasePath . '/controlador/api/chat.php';
+$angelCatalogoUrl = $angelBasePath . '/index.php?pagina=catalogo_producto';
 $angelAvatarUrl = 'assets/img/angel2.png?v=' . filemtime(__DIR__ . '/../../assets/img/angel2.png');
 $angelUsuarioId = $_SESSION['id'] ?? null;
 $angelUsuarioLogueado = !empty($angelUsuarioId);
@@ -120,6 +121,7 @@ $angelStorageScope = $angelUsuarioLogueado
   // CONFIGURACIÓN Y CONSTANTES
 
   const ANGEL_API_URL = <?= json_encode($angelApiUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  const ANGEL_CATALOGO_URL = <?= json_encode($angelCatalogoUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   const ANGEL_AVATAR_URL = <?= json_encode($angelAvatarUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   const ANGEL_USUARIO_LOGUEADO = <?= json_encode($angelUsuarioLogueado); ?>;
   const ANGEL_HISTORIAL_STORAGE_KEY = 'angel_historial_' + <?= json_encode($angelStorageScope, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
@@ -143,6 +145,23 @@ $angelStorageScope = $angelUsuarioLogueado
   const imageInput = document.getElementById('imageInput');
   const imagePreview = document.getElementById('imagePreview');
 
+  function normalizarProductosChat(productos) {
+    if (!Array.isArray(productos)) return [];
+
+    return productos
+      .filter((producto) =>
+        producto &&
+        Number.isSafeInteger(Number(producto.id)) &&
+        Number(producto.id) > 0 &&
+        typeof producto.nombre === 'string' &&
+        producto.nombre.trim()
+      )
+      .map((producto) => ({
+        id: Number(producto.id),
+        nombre: producto.nombre.trim()
+      }));
+  }
+
   function cargarHistorialConversacion() {
     const historialInicial = [{ role: 'assistant', content: MENSAJE_BIENVENIDA }];
 
@@ -160,7 +179,14 @@ $angelStorageScope = $angelUsuarioLogueado
         throw new Error('El historial guardado tiene un formato inválido.');
       }
 
-      const mensajes = historial.filter((mensaje) => mensaje.content.trim()).slice(-12);
+      const mensajes = historial
+        .filter((mensaje) => mensaje.content.trim())
+        .slice(-12)
+        .map((mensaje) => ({
+          role: mensaje.role,
+          content: mensaje.content,
+          productos: normalizarProductosChat(mensaje.productos)
+        }));
       return mensajes.length > 0 ? mensajes : historialInicial;
     } catch (error) {
       console.error('No se pudo restaurar el historial de Ángel:', error);
@@ -241,7 +267,82 @@ $angelStorageScope = $angelUsuarioLogueado
 
   // FUNCIONES DE RENDERIZADO DE MENSAJES
 
-  function añadirmensaje(text, sender) {
+  function añadirTextoConEnlacesProducto(bubble, text, productos) {
+    const candidatos = normalizarProductosChat(productos)
+      .map((producto) => ({
+        ...producto,
+        nombreBusqueda: producto.nombre.toLocaleLowerCase('es')
+      }))
+      .sort((a, b) => b.nombre.length - a.nombre.length);
+    const textoBusqueda = text.toLocaleLowerCase('es');
+    const esCaracterDePalabra = (caracter) => /[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ]/.test(caracter);
+    let posicionActual = 0;
+
+    while (posicionActual < text.length) {
+      let coincidencia = null;
+
+      candidatos.forEach((producto) => {
+        let posicion = textoBusqueda.indexOf(producto.nombreBusqueda, posicionActual);
+        while (posicion !== -1) {
+          const fin = posicion + producto.nombre.length;
+          const caracterAnterior = posicion > 0 ? text[posicion - 1] : '';
+          const caracterSiguiente = fin < text.length ? text[fin] : '';
+          if (
+            (!caracterAnterior || !esCaracterDePalabra(caracterAnterior)) &&
+            (!caracterSiguiente || !esCaracterDePalabra(caracterSiguiente))
+          ) {
+            break;
+          }
+          posicion = textoBusqueda.indexOf(producto.nombreBusqueda, posicion + 1);
+        }
+
+        if (
+          posicion !== -1 &&
+          (!coincidencia ||
+            posicion < coincidencia.posicion ||
+            (posicion === coincidencia.posicion && producto.nombre.length > coincidencia.producto.nombre.length))
+        ) {
+          coincidencia = { posicion, producto };
+        }
+      });
+
+      if (!coincidencia) break;
+
+      if (coincidencia.posicion > posicionActual) {
+        bubble.appendChild(document.createTextNode(text.slice(posicionActual, coincidencia.posicion)));
+      }
+
+      const enlace = document.createElement('a');
+      enlace.classList.add('chat-product-link');
+      enlace.textContent = text.slice(
+        coincidencia.posicion,
+        coincidencia.posicion + coincidencia.producto.nombre.length
+      );
+      const destinoProducto = new URL(ANGEL_CATALOGO_URL, window.location.origin);
+      destinoProducto.searchParams.set('angelProducto', String(coincidencia.producto.id));
+      enlace.href = destinoProducto.toString();
+      enlace.addEventListener('click', (event) => {
+        const tarjeta = Array.from(document.querySelectorAll('.product-item[data-id]'))
+          .find((elemento) => elemento.dataset.id === String(coincidencia.producto.id));
+        if (
+          tarjeta &&
+          typeof window.openModal === 'function' &&
+          document.getElementById('productDetailModal')
+        ) {
+          event.preventDefault();
+          window.openModal(tarjeta);
+        }
+      });
+      bubble.appendChild(enlace);
+      posicionActual = coincidencia.posicion + coincidencia.producto.nombre.length;
+    }
+
+    if (posicionActual < text.length) {
+      bubble.appendChild(document.createTextNode(text.slice(posicionActual)));
+    }
+  }
+
+  function añadirmensaje(text, sender, productos = []) {
     const row = document.createElement('div');
     row.classList.add('chat-row', sender);
 
@@ -255,7 +356,11 @@ $angelStorageScope = $angelUsuarioLogueado
 
     const bubble = document.createElement('div');
     bubble.classList.add('message-bubble', sender);
-    bubble.textContent = text;
+    if (sender === 'bot' && productos.length > 0) {
+      añadirTextoConEnlacesProducto(bubble, text, productos);
+    } else {
+      bubble.textContent = text;
+    }
 
     row.appendChild(bubble);
     chatBody.appendChild(row);
@@ -272,7 +377,11 @@ $angelStorageScope = $angelUsuarioLogueado
         return;
       }
 
-      añadirmensaje(mensaje.content, mensaje.role === 'assistant' ? 'bot' : 'user');
+      añadirmensaje(
+        mensaje.content,
+        mensaje.role === 'assistant' ? 'bot' : 'user',
+        mensaje.productos
+      );
     });
   }
 
@@ -517,7 +626,7 @@ $angelStorageScope = $angelUsuarioLogueado
         },
         body: JSON.stringify({
           mensaje: texto,
-          historial: historialConversacion.slice(-12),
+          historial: historialConversacion.slice(-12).map(({ role, content }) => ({ role, content })),
           imagenes: conImagen ? imagenes : undefined
         })
       });
@@ -535,10 +644,11 @@ $angelStorageScope = $angelUsuarioLogueado
         throw new Error('Ángel devolvió una respuesta vacía.');
       }
 
-      añadirmensaje(data.respuesta, 'bot');
+      const productosRecomendados = normalizarProductosChat(data.productos);
+      añadirmensaje(data.respuesta, 'bot', productosRecomendados);
       historialConversacion.push(
         { role: 'user', content: texto },
-        { role: 'assistant', content: data.respuesta }
+        { role: 'assistant', content: data.respuesta, productos: productosRecomendados }
       );
 
       if (historialConversacion.length > 12) {

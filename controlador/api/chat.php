@@ -211,9 +211,35 @@ if ($upstreamResponse === false || $upstreamStatus < 200 || $upstreamStatus >= 3
 }
 
 $responseData = json_decode($upstreamResponse, true);
-if (!is_array($responseData) || !is_string($responseData['respuesta'] ?? null)) {
+if (
+    !is_array($responseData)
+    || !is_string($responseData['respuesta'] ?? null)
+    || !is_array($responseData['productos'] ?? null)
+) {
     error_log('El servicio de Ángel devolvió una respuesta inesperada.');
     responderChat(502, ['detail' => 'El servicio de Ángel devolvió una respuesta inválida.']);
 }
 
-responderChat(200, ['respuesta' => $responseData['respuesta']]);
+$productos = [];
+foreach ($responseData['productos'] as $producto) {
+    if (
+        !is_array($producto)
+        || !is_int($producto['id'] ?? null)
+        || $producto['id'] < 1
+        || !is_string($producto['nombre'] ?? null)
+        || trim($producto['nombre']) === ''
+    ) {
+        error_log('El servicio de Ángel devolvió un producto inválido.');
+        responderChat(502, ['detail' => 'El servicio de Ángel devolvió una respuesta inválida.']);
+    }
+
+    $productos[] = [
+        'id' => $producto['id'],
+        'nombre' => trim($producto['nombre']),
+    ];
+}
+
+responderChat(200, [
+    'respuesta' => $responseData['respuesta'],
+    'productos' => $productos,
+]);
