@@ -4,17 +4,19 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
     require __DIR__ . '/vendor/autoload.php';
 
-    $paginaSolicitada = $_POST['pagina'] ?? $_GET['pagina'] ?? '';
-    $paginaSolicitada = is_string($paginaSolicitada)
-        ? preg_replace('/[^a-zA-Z0-9_-]/', '', $paginaSolicitada)
-        : '';
-
     // ============================================
     // RATE LIMITER — solo rutas sensibles (POST)
     // Protege login/olvidoclave/registrocliente contra fuerza bruta.
     // El resto de los POST del sitio no pasa por aquí (evita bloquear carrito/panel admin).
     // ============================================
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $paginaParaLimite = $_GET['pagina'] ?? '';
+        if (!is_string($paginaParaLimite) || $paginaParaLimite === '') {
+            $paginaParaLimite = $_POST['pagina'] ?? '';
+        }
+        $paginaSolicitada = is_string($paginaParaLimite)
+            ? preg_replace('/[^a-zA-Z0-9_-]/', '', $paginaParaLimite)
+            : '';
         $paginasSensibles = ['login', 'olvidoclave', 'registrocliente'];
 
         if (in_array($paginaSolicitada, $paginasSensibles, true)) {
@@ -117,7 +119,6 @@ error_reporting(E_ALL);
             'reserva',
             'reporte',
             'notificacion',
-            'bitacora',
             'VentaWeb',
             'datos',
             'conexion'
@@ -125,7 +126,6 @@ error_reporting(E_ALL);
         
         // Rutas especiales que requieren nivel 3 (Solo Administrador)
         'solo_admin' => [
-            'bitacora',
             'usuario',
             'tipousuario'
         ],
@@ -134,12 +134,24 @@ error_reporting(E_ALL);
             'root_home',
             'auditoria',
             'backups',
-            'base_datos'
+            'base_datos',
+            'bitacora',
+            'usuario',
+            'tipousuario'
         ]
     ];
     
     // Obtener la página solicitada
-    $pagina = $paginaSolicitada !== '' ? $paginaSolicitada : 'catalogo';
+    $pagina = "catalogo";
+    $paginaSolicitada = $_GET['pagina'] ?? '';
+    if ((!is_string($paginaSolicitada) || $paginaSolicitada === '') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $paginaSolicitada = $_POST['pagina'] ?? '';
+    }
+    if (is_string($paginaSolicitada) && $paginaSolicitada !== '') {
+        $pagina = trim($paginaSolicitada);
+        // Sanitizar para prevenir path traversal
+        $pagina = preg_replace('/[^a-zA-Z0-9_-]/', '', $pagina);
+        }
 
     // Validar que el archivo del controlador exista
         if (!is_file(__DIR__ . "/controlador/" . $pagina . ".php")){
@@ -159,7 +171,7 @@ error_reporting(E_ALL);
     
     $usuarioLogueado = !empty($_SESSION['id']);
     $nivelRol = isset($_SESSION['nivel_rol']) ? (int)$_SESSION['nivel_rol'] : 0;
-    $nombreRol = isset($_SESSION['nombre_usuario']);
+    $nombreRol = $_SESSION['nombre_usuario'] ?? '';
     
     // 1. Si el usuario está logueado pero intenta acceder a login, redirigir según su rol
     // EXCEPCIÓN: Permitir acceso a login si viene un POST de cerrar sesión
@@ -191,12 +203,6 @@ error_reporting(E_ALL);
         }
         
         // Validar rutas solo para administradores (nivel 3)
-        if ($rutaSoloAdmin && $nombreRol === "Desarrollador") {
-            header("Location: ?pagina=root_home");
-            exit;
-        }
-
-        // Validar rutas solo para administradores (nivel 3)
         if ($rutaSoloAdmin && $nivelRol != 3) {
             header("Location: ?pagina=home");
             exit;
@@ -209,15 +215,9 @@ error_reporting(E_ALL);
             exit;
         }
         
-        // Clientes (nivel 1) no pueden acceder a rutas administrativas
-        if ($nivelRol <= 2) {
-            header("Location: ?pagina=catalogo");
-            exit;
-        }
-        
-        // Validar rutas solo para administradores (nivel 3)
-        if ($nombreRol === "Desarrollador") {
-            header("Location: ?pagina=root_home");
+        if ($nombreRol !== "Desarrollador") {
+            $destino = $nivelRol <= 2 ? 'catalogo' : 'home';
+            header("Location: ?pagina={$destino}");
             exit;
         }
     }

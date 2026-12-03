@@ -17,6 +17,7 @@ if (($_SESSION['nombre_usuario'] ?? '') !== 'Desarrollador') {
 }
 
 require_once 'verificarsession.php';
+require_once __DIR__ . '/bitacora_helper.php';
 
 $pagina_actual = 'base_datos';
 $errorBaseDatos = null;
@@ -108,4 +109,5 @@ $diccionario = [
     'baseDatos' => 'negocio',
 ];
 
+registrarBitacora('ACCESO A MÓDULO', 'El desarrollador accedió al diccionario de datos.', 'Base de Datos');
 require_once 'vista/root/base_datos.php';

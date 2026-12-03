@@ -17,6 +17,7 @@ if (($_SESSION['nombre_usuario'] ?? '') !== 'Desarrollador') {
 }
 
 require_once 'verificarsession.php';
+require_once __DIR__ . '/bitacora_helper.php';
 
 $objBackups = new Backups();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -52,6 +53,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $resultado = $objBackups->ejecutarProgramado();
+        if (($resultado['status'] ?? '') === 'success') {
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $archivos = is_array($resultado['files'] ?? null)
+                    ? array_values(array_filter($resultado['files'], 'is_string'))
+                    : [];
+                $tipoRespaldo = is_string($resultado['type'] ?? null) ? $resultado['type'] : 'desconocido';
+                $detalleRespaldo = 'Ejecución manual de respaldo ' . $tipoRespaldo
+                    . '; archivos: ' . implode(', ', $archivos);
+                try {
+                    registrarBitacora('RESPALDO MANUAL', $detalleRespaldo, 'Backups');
+                } catch (\Throwable $e) {
+                    error_log('El respaldo manual terminó, pero no se pudo registrar en bitácora: ' . $e->getMessage());
+                }
+                session_write_close();
+            } else {
+                error_log('No se pudo reabrir la sesión para registrar el respaldo manual en bitácora.');
+            }
+        }
+
         $responder(200, [
             'success' => true,
             'type' => $resultado['type'],
@@ -108,4 +132,5 @@ try {
     $errorBackups = $e->getMessage();
 }
 
+registrarBitacora('ACCESO A MÓDULO', 'El desarrollador accedió a la vista de respaldos.', 'Backups');
 require_once 'vista/root/backups.php';

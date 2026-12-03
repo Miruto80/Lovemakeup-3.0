@@ -109,7 +109,7 @@ if (isset($_POST['registrar'])) { //--------------------------------------------
                         exit;
                     }
 
-                    if ($id_rol == 4 || $id_rol == 1) {
+                    if ($id_rol == 4 || $id_rol == 10) {
                         header("location:?pagina=tipousuario");
                         exit;
                     }

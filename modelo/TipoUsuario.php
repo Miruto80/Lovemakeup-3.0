@@ -326,7 +326,7 @@ class TipoUsuario extends Conexion {
     public function consultar($limite = 100) { //----------------------------------------- [ CONSULTA GENERAL PARA LA VISTA ]
         $conex = $this->getConex2();
         try {
-            $sql = "SELECT * FROM rol WHERE estatus >= 1 AND id_rol > 1 ORDER BY id_rol DESC LIMIT :limite";  
+            $sql = "SELECT * FROM rol WHERE estatus >= 1 AND id_rol >= 1 ORDER BY id_rol DESC LIMIT :limite";  
             $stmt = $conex->prepare($sql);
             $stmt->bindParam(':limite', $limite, \PDO::PARAM_INT);
             $stmt->execute();

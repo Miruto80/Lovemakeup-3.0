@@ -7,6 +7,23 @@
   border-right: 1px solid #101011 !important;
 }
 
+.dt-input{
+  background-color: #ececec !important;
+  color: #000000 !important;
+}
+
+label{ 
+   color: #ffffff !important;
+}
+
+.dt-empty{
+     color: #ffffff !important;
+}
+
+.texto-hr{
+  background-color: #ffffff !important;
+}
+
 .div-principal{
    background-color: #1E1E1E !important;
   color: #ffffff !important;
@@ -32,10 +49,10 @@
     color: #f172b2 !important;
 }
 
-.dic .bg-s{
-    background-color: #121212 !important;
-    color: #ffffff !important;
-    border-radius: 5px !important;
+#cerrar .modal-body{
+  background-color: rgb(73, 73, 73)!important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
 }
 
 .diccionario-lista .list-group-item {
@@ -84,10 +101,6 @@
 
 .sidedar-color-root {
    background-color: #f172b2; /* #ff69b4 */
-}
-
-#alerta-hosting {
-  z-index: 1 !important;
 }
 
 .nombre-usuario {
@@ -215,4 +228,110 @@
             background-color: #ec93c0;
           }
 
+/* Bitácora */
+.bitacora-page {
+          background-color: #121212 !important;
+          color: #f3f3f3;
+}
+
+.bitacora-page .bitacora-card,
+.bitacora-page .bitacora-card-header {
+          background-color: #1e1e1e;
+          color: #f3f3f3!important;
+          border-color: rgba(255, 255, 255, 0.1);
+}
+
+.bitacora-page .bitacora-table {
+          margin-bottom: 0;
+          color: #f3f3f3;
+          border-color: rgba(255, 255, 255, 0.12);
+}
+
+.bitacora-page .bitacora-table thead th {
+          background-color: #ED73B1;
+          color: #ffffff;
+          border-color: rgba(255, 255, 255, 0.15);
+}
+
+.bitacora-page .bitacora-table tbody td {
+          background-color: #1e1e1e;
+          color: #f3f3f3;
+          border-color: rgba(255, 255, 255, 0.1);
+          vertical-align: middle;
+}
+
+.bitacora-page .bitacora-table tbody tr:hover > * {
+          background-color: #2b1a23;
+          color: #ffffff;
+}
+
+.bitacora-page .dataTables_wrapper,
+.bitacora-page .dataTables_info,
+.bitacora-page .dataTables_wrapper .dataTables_paginate {
+          color: #e0e0e0 !important;
+}
+
+.bitacora-page .dataTables_wrapper input,
+.bitacora-page .dataTables_wrapper select {
+          background-color: #121212;
+          color: #f3f3f3;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          border-radius: 6px;
+}
+
+.bitacora-page .bitacora-view-btn {
+          background-color: #ED73B1;
+          border-color: #ED73B1;
+}
+
+.bitacora-page .bitacora-view-btn:hover {
+          background-color: #be185d;
+          border-color: #be185d;
+}
+
+.bitacora-page .bitacora-modal {
+          background-color: #1e1e1e;
+          color: #f3f3f3;
+          border: 1px solid rgba(241, 114, 178, 0.35);
+          border-radius: 16px;
+}
+
+.bitacora-page .bitacora-modal-header {
+          background-color: #ED73B1 !important;
+          border-bottom: 0;
+}
+
+.bitacora-page .bitacora-modal-body {
+          padding: 1.25rem;
+}
+
+.bitacora-page .bitacora-detail-card {
+          height: 100%;
+          background-color: #171717;
+          color: #f3f3f3;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bitacora-page .bitacora-detail-header {
+          background-color: #242424;
+          color: #f172b2;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bitacora-page .bitacora-description {
+          color: #f3f3f3;
+          line-height: 1.6;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+}
+
+.bitacora-page .bitacora-modal .text-muted {
+          color: #ffffff !important;
+}
+
+@media (max-width: 767.98px) {
+          .bitacora-page .bitacora-modal-body {
+            padding: 0.75rem;
+          }
+}
 

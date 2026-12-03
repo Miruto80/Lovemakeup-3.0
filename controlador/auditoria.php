@@ -17,6 +17,7 @@ if (($_SESSION['nombre_usuario'] ?? '') !== 'Desarrollador') {
 }
 
 require_once 'verificarsession.php';
+require_once __DIR__ . '/bitacora_helper.php';
 
 $objAuditoria = new Auditoria();
 $solicitudLogs = isset($_POST['listar_logs'])
@@ -52,6 +53,7 @@ if ($solicitudLogs) {
                 exit;
             }
 
+            registrarBitacora('VISUALIZAR LOG', 'El desarrollador visualizó el log: ' . $nombre, 'Auditoría');
             echo json_encode(['success' => true, 'log' => $log], JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (\Throwable $e) {
             error_log('Error al leer log de auditoría: ' . $e->getMessage());
@@ -93,4 +95,5 @@ if ($solicitudLogs) {
 }
 
 $pagina_actual = 'auditoria';
+registrarBitacora('ACCESO A MÓDULO', 'El desarrollador accedió a la vista de auditoría.', 'Auditoría');
 require_once 'vista/root/auditoria.php';

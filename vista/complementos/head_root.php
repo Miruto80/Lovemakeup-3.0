@@ -8,7 +8,7 @@
 
 <!-- CSS Files -->
 <link id="pagestyle" href="assets/css/argon-dashboard.css?v=2.1.0" rel="stylesheet" />
-<link id="pagestyle" href="assets/css/root_love.css" rel="stylesheet" />
+<link id="pagestyle" href="assets/css/root_love.css?v=<?= filemtime(__DIR__ . '/../../assets/css/root_love.css') ?>" rel="stylesheet" />
 <link href="assets/css/datatables.min.css" rel="stylesheet">
 <link rel="stylesheet" href="assets/driver.js/dist/driver.css">
 
