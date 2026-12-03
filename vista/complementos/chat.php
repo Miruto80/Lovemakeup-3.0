@@ -222,6 +222,18 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
     row.appendChild(bubble);
     chatBody.appendChild(row);
     chatBody.scrollTop = chatBody.scrollHeight;
+    return bubble;
+  }
+
+  async function añadirmensajeAnimado(text) {
+    const bubble = añadirmensaje('', 'bot');
+    const caracteresPorPaso = Math.max(1, Math.ceil(text.length / 80));
+
+    for (let indice = 0; indice < text.length; indice += caracteresPorPaso) {
+      bubble.textContent = text.slice(0, indice + caracteresPorPaso);
+      chatBody.scrollTop = chatBody.scrollHeight;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   }
 
   function añadirmensajeConImagenes(text, imagenes) {
@@ -481,7 +493,8 @@ $angelUsuarioLogueado = !empty($_SESSION['id']);
         throw new Error('Ángel devolvió una respuesta vacía.');
       }
 
-      añadirmensaje(data.respuesta, 'bot');
+      indicadorEscribiendo.remove();
+      await añadirmensajeAnimado(data.respuesta);
       historialConversacion.push(
         { role: 'user', content: texto },
         { role: 'assistant', content: data.respuesta }
