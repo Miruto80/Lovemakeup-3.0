@@ -38,6 +38,17 @@
         </li>
           <?php } ?>
 
+        <?php if (($_SESSION["nombre_usuario"] ?? '') === "Desarrollador"): ?>
+        <li class="nav-item">
+          <a class="nav-link" href="?pagina=root_home">
+            <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+              <i class="fa-solid fa-arrow-left text-sm texto-secundario"></i>
+            </div>
+            <span class="nav-link-text ms-1 texto-secundario">Volver al Panel Root</span>
+          </a>
+        </li>
+        <?php endif; ?>
+
         <?php if ($_SESSION["nivel_rol"] >= 2 && tieneAcceso(1, 1)): ?>
         <li class="nav-item">
           <a class="nav-link <?= $pagina_actual == 'reporte' ? 'bg-activo' : '' ?>" href="?pagina=reporte">

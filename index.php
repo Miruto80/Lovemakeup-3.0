@@ -135,7 +135,9 @@ error_reporting(E_ALL);
             'auditoria',
             'backups',
             'base_datos',
-            'bitacora'
+            'bitacora',
+            'usuario',
+            'tipousuario'
         ]
     ];
     
@@ -201,7 +203,7 @@ error_reporting(E_ALL);
         }
         
         // Validar rutas solo para administradores (nivel 3)
-        if ($rutaSoloAdmin && $nombreRol === "Desarrollador") {
+        if ($rutaSoloAdmin && $nivelRol != 3) {
             header("Location: ?pagina=root_home");
             exit;
         }

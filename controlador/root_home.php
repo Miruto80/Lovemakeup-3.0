@@ -70,6 +70,8 @@ if ($accion === 'obtener_metricas') {
 
 if (isset($_SESSION["nombre_usuario"]) && $_SESSION["nombre_usuario"] === "Desarrollador") {
     $pagina_actual = isset($_GET['pagina']) ? $_GET['pagina'] : 'home';
+    require_once __DIR__ . '/bitacora_helper.php';
+    registrarBitacora('ACCESO A MÓDULO', 'El desarrollador accedió al panel Root.', 'Root Home');
     require_once 'vista/root/home.php';
 } else {
     header("Location: ?pagina=home");
