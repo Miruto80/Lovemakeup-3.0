@@ -10,7 +10,13 @@ error_reporting(E_ALL);
     // El resto de los POST del sitio no pasa por aquí (evita bloquear carrito/panel admin).
     // ============================================
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $paginaSolicitada = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['pagina'] ?? '');
+        $paginaParaLimite = $_GET['pagina'] ?? '';
+        if (!is_string($paginaParaLimite) || $paginaParaLimite === '') {
+            $paginaParaLimite = $_POST['pagina'] ?? '';
+        }
+        $paginaSolicitada = is_string($paginaParaLimite)
+            ? preg_replace('/[^a-zA-Z0-9_-]/', '', $paginaParaLimite)
+            : '';
         $paginasSensibles = ['login', 'olvidoclave', 'registrocliente'];
 
         if (in_array($paginaSolicitada, $paginasSensibles, true)) {
@@ -136,8 +142,12 @@ error_reporting(E_ALL);
     
     // Obtener la página solicitada
     $pagina = "catalogo";
-        if (!empty($_GET['pagina'])){
-        $pagina = trim($_GET['pagina']);
+    $paginaSolicitada = $_GET['pagina'] ?? '';
+    if ((!is_string($paginaSolicitada) || $paginaSolicitada === '') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $paginaSolicitada = $_POST['pagina'] ?? '';
+    }
+    if (is_string($paginaSolicitada) && $paginaSolicitada !== '') {
+        $pagina = trim($paginaSolicitada);
         // Sanitizar para prevenir path traversal
         $pagina = preg_replace('/[^a-zA-Z0-9_-]/', '', $pagina);
         }

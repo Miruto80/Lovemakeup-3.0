@@ -38,6 +38,39 @@
     border-radius: 5px !important;
 }
 
+.diccionario-lista .list-group-item {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.diccionario-lista button {
+  width: 100%;
+  text-align: left;
+}
+
+.diccionario-lista {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.diccionario-tabla-wrapper {
+  max-height: 65vh;
+  overflow: auto;
+}
+
+.diccionario-tabla {
+  color: #F5E8D8;
+}
+
+.diccionario-tabla td,
+.diccionario-tabla th {
+  vertical-align: middle;
+}
+
+.diccionario-tabla code {
+  color: #f172b2;
+  white-space: nowrap;
+}
+
 
 
 /*----------------------------*/
