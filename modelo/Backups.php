@@ -120,7 +120,13 @@ class Backups extends Conexion
 
     public function listarBackups(): array
     {
-        $this->asegurarDirectorio();
+        if (!is_dir($this->directorio)) {
+            return [];
+        }
+        if (!is_readable($this->directorio)) {
+            throw new RuntimeException('La carpeta de respaldos no tiene permisos de lectura.');
+        }
+
         $archivos = @scandir($this->directorio);
         if ($archivos === false) {
             throw new RuntimeException('No se pudo consultar la carpeta de respaldos.');
@@ -139,8 +145,9 @@ class Backups extends Conexion
             }
 
             $tamano = filesize($ruta);
-            if ($tamano === false) {
-                throw new RuntimeException('No se pudo obtener el tamaño de un respaldo.');
+            $modificado = filemtime($ruta);
+            if ($tamano === false || $modificado === false) {
+                throw new RuntimeException('No se pudo obtener la información de un respaldo.');
             }
 
             $respaldos[] = [
@@ -149,14 +156,83 @@ class Backups extends Conexion
                 'tipo' => $datos['tipo'],
                 'fecha' => $datos['fecha'],
                 'tamano_bytes' => $tamano,
+                '_modificado' => $modificado,
             ];
         }
 
         usort($respaldos, static function (array $a, array $b): int {
-            return strcmp($b['fecha'], $a['fecha']);
+            $ordenFecha = strcmp($b['fecha'], $a['fecha']);
+            return $ordenFecha !== 0 ? $ordenFecha : $b['_modificado'] <=> $a['_modificado'];
         });
 
+        foreach ($respaldos as &$respaldo) {
+            unset($respaldo['_modificado']);
+        }
+        unset($respaldo);
+
         return $respaldos;
+    }
+
+    public function obtenerUltimoBackup(): ?array
+    {
+        if (!is_dir($this->directorio)) {
+            return null;
+        }
+        if (!is_readable($this->directorio)) {
+            throw new RuntimeException('La carpeta de respaldos no tiene permisos de lectura.');
+        }
+
+        $archivos = @scandir($this->directorio);
+        if ($archivos === false) {
+            throw new RuntimeException('No se pudo consultar la carpeta de respaldos.');
+        }
+
+        $ultimo = null;
+        $ultimaModificacion = 0;
+        foreach ($archivos as $nombre) {
+            $datos = $this->interpretarNombreBackup($nombre);
+            if ($datos === null) {
+                continue;
+            }
+
+            $ruta = $this->obtenerRutaBackup($nombre);
+            if ($ruta === null) {
+                continue;
+            }
+
+            $modificado = filemtime($ruta);
+            if ($modificado === false) {
+                throw new RuntimeException('No se pudo determinar la fecha de un archivo de respaldo.');
+            }
+
+            if (
+                $ultimo === null
+                || strcmp($datos['fecha'], $ultimo['fecha']) > 0
+                || ($datos['fecha'] === $ultimo['fecha'] && $modificado > $ultimaModificacion)
+            ) {
+                $ultimo = [
+                    'nombre' => $nombre,
+                    'base_datos' => $datos['base_datos'],
+                    'tipo' => $datos['tipo'],
+                    'fecha' => $datos['fecha'],
+                    'ruta' => $ruta,
+                ];
+                $ultimaModificacion = $modificado;
+            }
+        }
+
+        if ($ultimo === null) {
+            return null;
+        }
+
+        $tamano = filesize($ultimo['ruta']);
+        if ($tamano === false) {
+            throw new RuntimeException('No se pudo obtener el tamaño del último respaldo.');
+        }
+
+        unset($ultimo['ruta']);
+        $ultimo['tamano_bytes'] = $tamano;
+        return $ultimo;
     }
 
     public function obtenerRutaBackup(string $nombre): ?string
@@ -203,7 +279,7 @@ class Backups extends Conexion
 
         $bloqueoAdquirido = false;
         $markerCreado = false;
-        $optionFiles = [];
+        $optionFile = null;
         $temporales = [];
         $finales = [];
         $cadenaCapturada = false;
@@ -254,21 +330,14 @@ class Backups extends Conexion
 
             $bases = $this->obtenerBasesDatos();
             $dumpTool = $this->buscarEjecutable('MYSQLDUMP_PATH', ['mysqldump', 'mariadb-dump']);
-            $usuariosPorBase = [
-                DB_NAME_1 => DB_USER,
-                DB_NAME_2 => DB_USER_2,
-            ];
-            foreach ($bases as $base) {
-                $optionFiles[$base] = $this->crearArchivoCredenciales($usuariosPorBase[$base]);
-            }
-
             $tipo = self::obtenerTipoProgramado(new \DateTimeImmutable('now'));
             if ($tipo === 'FULL') {
-                $archivos = $this->crearFull($bases, $dumpTool, $optionFiles, $temporales, $finales);
+                $archivos = $this->crearFull($bases, $dumpTool, $temporales, $finales);
             } else {
+                $optionFile = $this->crearArchivoCredenciales(DB_USER);
                 $this->validarFormatoBinlog();
                 $binlogTool = $this->buscarEjecutable('MYSQLBINLOG_PATH', ['mysqlbinlog', 'mariadb-binlog']);
-                $archivos = $this->crearIncrementales($bases, $binlogTool, $optionFiles, $temporales, $finales);
+                $archivos = $this->crearIncrementales($bases, $binlogTool, $optionFile, $temporales, $finales);
             }
 
             if (!@unlink($markerPath)) {
@@ -320,10 +389,8 @@ class Backups extends Conexion
 
             throw $e;
         } finally {
-            foreach ($optionFiles as $optionFile) {
-                if (is_file($optionFile)) {
-                    @unlink($optionFile);
-                }
+            if ($optionFile !== null && is_file($optionFile)) {
+                @unlink($optionFile);
             }
             if ($markerCreado && is_file($markerPath)) {
                 if (!@unlink($markerPath)) {
@@ -337,7 +404,7 @@ class Backups extends Conexion
         }
     }
 
-    private function crearFull(array $bases, string $dumpTool, array $optionFiles, array &$temporales, array &$finales): array
+    private function crearFull(array $bases, string $dumpTool, array &$temporales, array &$finales): array
     {
         $marcaTiempo = date('Y-m-d_H-i-s');
         $generados = [];
@@ -348,24 +415,31 @@ class Backups extends Conexion
             $temporal = $destino . '.part';
             $temporales[] = $temporal;
 
-            $comando = [
-                $dumpTool,
-                '--defaults-extra-file=' . $optionFiles[$base],
-                '--single-transaction',
-                '--routines',
-                '--triggers',
-                '--events',
-                '--hex-blob',
-                '--default-character-set=utf8mb4',
-                '--databases',
-                $base,
-            ];
-            $cabecera = sprintf(
-                "-- LoveMakeup database backup\n-- database: %s\n-- type: FULL\n-- created: %s\n\n",
-                $base,
-                date(DATE_ATOM)
-            );
-            $this->ejecutarComandoComprimido($comando, $temporal, $cabecera);
+            $optionFile = $this->crearArchivoCredenciales($this->obtenerUsuarioBase($base));
+            try {
+                $comando = [
+                    $dumpTool,
+                    '--defaults-extra-file=' . $optionFile,
+                    '--single-transaction',
+                    '--routines',
+                    '--triggers',
+                    '--events',
+                    '--hex-blob',
+                    '--default-character-set=utf8mb4',
+                    '--databases',
+                    $base,
+                ];
+                $cabecera = sprintf(
+                    "-- LoveMakeup database backup\n-- database: %s\n-- type: FULL\n-- created: %s\n\n",
+                    $base,
+                    date(DATE_ATOM)
+                );
+                $this->ejecutarComandoComprimido($comando, $temporal, $cabecera);
+            } finally {
+                if (is_file($optionFile) && !@unlink($optionFile)) {
+                    error_log('No se pudo eliminar el archivo temporal de credenciales del respaldo.');
+                }
+            }
             $generados[] = ['temporal' => $temporal, 'destino' => $destino, 'nombre' => $nombre];
         }
 
@@ -405,7 +479,7 @@ class Backups extends Conexion
         }
     }
 
-    private function crearIncrementales(array $bases, string $binlogTool, array $optionFiles, array &$temporales, array &$finales): array
+    private function crearIncrementales(array $bases, string $binlogTool, string $optionFile, array &$temporales, array &$finales): array
     {
         $estado = $this->leerJson($this->directorio . DIRECTORY_SEPARATOR . '.chain-state.json');
         $hoy = new \DateTimeImmutable('today');
@@ -495,7 +569,7 @@ class Backups extends Conexion
             } else {
                 $comando = array_merge([
                     $binlogTool,
-                    '--defaults-extra-file=' . $optionFiles[$base],
+                    '--defaults-extra-file=' . $optionFile,
                     '--read-from-remote-server',
                     '--host=' . DB_HOST,
                 ], $opcionesGtid, [
@@ -727,6 +801,18 @@ class Backups extends Conexion
         }
 
         return $bases;
+    }
+
+    private function obtenerUsuarioBase(string $base): string
+    {
+        if ($base === DB_NAME_1) {
+            return DB_USER;
+        }
+        if ($base === DB_NAME_2) {
+            return DB_USER_2;
+        }
+
+        throw new RuntimeException('No se encontró el usuario configurado para la base de datos.');
     }
 
     private function nombreBackup(string $base, string $tipo, string $marcaTiempo): string
