@@ -119,7 +119,6 @@ error_reporting(E_ALL);
             'reserva',
             'reporte',
             'notificacion',
-            'bitacora',
             'VentaWeb',
             'datos',
             'conexion'
@@ -127,7 +126,6 @@ error_reporting(E_ALL);
         
         // Rutas especiales que requieren nivel 3 (Solo Administrador)
         'solo_admin' => [
-            'bitacora',
             'usuario',
             'tipousuario'
         ],
@@ -136,7 +134,8 @@ error_reporting(E_ALL);
             'root_home',
             'auditoria',
             'backups',
-            'base_datos'
+            'base_datos',
+            'bitacora'
         ]
     ];
     
@@ -170,7 +169,7 @@ error_reporting(E_ALL);
     
     $usuarioLogueado = !empty($_SESSION['id']);
     $nivelRol = isset($_SESSION['nivel_rol']) ? (int)$_SESSION['nivel_rol'] : 0;
-    $nombreRol = isset($_SESSION['nombre_usuario']);
+    $nombreRol = $_SESSION['nombre_usuario'] ?? '';
     
     // 1. Si el usuario está logueado pero intenta acceder a login, redirigir según su rol
     // EXCEPCIÓN: Permitir acceso a login si viene un POST de cerrar sesión
@@ -220,15 +219,9 @@ error_reporting(E_ALL);
             exit;
         }
         
-        // Clientes (nivel 1) no pueden acceder a rutas administrativas
-        if ($nivelRol <= 2) {
-            header("Location: ?pagina=catalogo");
-            exit;
-        }
-        
-        // Validar rutas solo para administradores (nivel 3)
-        if ($nombreRol === "Desarrollador") {
-            header("Location: ?pagina=root_home");
+        if ($nombreRol !== "Desarrollador") {
+            $destino = $nivelRol <= 2 ? 'catalogo' : 'home';
+            header("Location: ?pagina={$destino}");
             exit;
         }
     }

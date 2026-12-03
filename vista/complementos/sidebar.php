@@ -219,17 +219,6 @@
           </li>
         <?php } ?>
 
-        <?php if ($_SESSION["nivel_rol"] == 3 && tieneAcceso(15, 1)): ?>
-        <li class="nav-item">
-          <a class="nav-link <?= $pagina_actual == 'bitacora' ? 'bg-activo' : '' ?> " href="?pagina=bitacora">
-            <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
-              <i class="fa-solid fa-book text-sm texto-secundario opacity-10 <?= $pagina_actual == 'bitacora' ? 'text-white' : 'text-dark' ?>"></i>
-            </div>
-            <span class="nav-link-text ms-1 texto-secundario">Bitacora</span>
-          </a>
-        </li>
-       <?php endif; ?>
-
        <?php if ($_SESSION["nivel_rol"] == 3 && tieneAcceso(16, 1)): ?>
         <li class="nav-item">
           <a class="nav-link <?= $pagina_actual == 'usuario' ? 'bg-activo' : '' ?> " href="?pagina=usuario">

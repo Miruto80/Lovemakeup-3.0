@@ -3,26 +3,14 @@
 
 <head>
   <!-- php barra de navegacion-->
-  <?php include 'vista/complementos/head.php' ?> 
+  <?php include 'vista/complementos/head_root.php' ?> 
   <title>Bitácora del Sistema | LoveMakeup</title>
-  <!-- Estilos para la tabla de bitácora -->
-  <style>
-    .badge {
-      font-size: 0.75em;
-      padding: 0.25em 0.6em;
-    }
-    .btn-sm {
-      padding: 0.25rem 0.5rem;
-      font-size: 0.875rem;
-    }
-  </style>
- 
 </head>
 
-<body class="g-sidenav-show bg-gray-100">
-  
+<body class="g-sidenav-show bg-gray-100 bitacora-page">
+
 <!-- php barra de navegacion-->
-<?php include 'vista/complementos/sidebar.php' ?>
+<?php include 'vista/complementos/sidebar_root.php' ?>
 
 <main class="main-content position-relative border-radius-lg ">
 <!-- ||| Navbar ||-->
@@ -36,7 +24,7 @@
       <h6 class="font-weight-bolder text-white mb-0">Bitácora del Sistema</h6>
     </nav>
 <!-- php barra de navegacion-->    
-<?php include 'vista/complementos/nav.php' ?>
+<?php include 'vista/complementos/nav_root.php' ?>
 <!-- |||||||||||||||| LOADER ||||||||||||||||||||-->
   <div class="preloader-wrapper">
     <div class="preloader">
@@ -48,13 +36,13 @@
 
     <div class="row"> <!-- CARD PRINCIPAL-->  
         <div class="col-12">
-          <div class="card mb-4">
-            <div class="card-header pb-0 div-oscuro-2">  <!-- CARD N-1 -->  
+          <div class="card mb-4 bitacora-card">
+            <div class="card-header pb-0 div-oscuro-2 bitacora-card-header">
     
               <!--Titulo de página -->
               <div class="d-sm-flex align-items-center justify-content-between mb-4">
-                <h4 class="mb-0 texto-quinto">
-                  <i class="fas fa-history fa-sm text-primary-50"></i> Registro de Actividades
+                <h4 class="mb-0 texto-negro">
+                  <i class="fas fa-history fa-sm texto-rosa"></i> Registro de Actividades
                 </h4>
               <?php if ($_SESSION["nivel_rol"] == 3 && tieneAcceso(15, 4)): ?>
                 <div class="btn-group ms-2" role="group">
@@ -66,7 +54,7 @@
               </div>
 
               <div class="table-responsive"> <!-- comienzo div table-->
-                <table class="table table-m table-bordered table-hover display responsive nowrap" id="myTable" width="100%" cellspacing="0">
+                <table class="table table-m table-bordered table-hover display responsive nowrap bitacora-table" id="myTable" width="100%" cellspacing="0">
                   <thead class="table-color">
                     <tr>
                       <th class="text-white">Fecha y Hora</th>
@@ -123,7 +111,7 @@
                           <td class="texto-secundario"><?php echo trim($nombre . ' ' . $apellido) ?: 'N/A' ?></td>
                           <td class="texto-secundario"><?php echo $nombre_usuario ?></td>
                           <td class="text-center">
-                            <button class="btn btn-primary btn-sm" 
+                            <button class="btn btn-primary btn-sm bitacora-view-btn" 
                                     onclick="verDetalles(<?php echo $id_bitacora ?>)"
                                     title="Ver detalles">
                               <i class="fas fa-info-circle me-2"></i> Ver
@@ -157,21 +145,21 @@
 
 <!-- Modal de Detalles -->
 <div class="modal fade" id="detallesModal" tabindex="-1" aria-labelledby="detallesModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class=" modal-header table-color">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content bitacora-modal">
+      <div class="modal-header table-color bitacora-modal-header">
         <h5 class="modal-title text-white" id="detallesModalLabel">
           <i class="fas fa-info-circle me-2"></i>Detalles del Registro
         </h5>
         <button type="button" class="btn-close btn-close-white text-white" data-bs-dismiss="modal" aria-label="Close" style="filter: brightness(0) invert(1);"></button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body bitacora-modal-body">
         <div class="row">
           <!-- Columna Izquierda - Información del Usuario (Tarjeta grande) -->
           <div class="col-md-6 d-flex">
-            <div class="card shadow-sm w-100">
-              <div class="card-header bg-light">
-                <h6 class="mb-0"><i class="fas fa-user me-2"></i>Información del Usuario</h6>
+            <div class="card shadow-sm w-100 bitacora-detail-card">
+              <div class="card-header bitacora-detail-header ">
+                <h6 class="mb-0 text-white"><i class="fas fa-user me-2"></i>Información del Usuario</h6>
               </div>
               <div class="card-body">
                 <div class="mb-3">
@@ -196,9 +184,9 @@
           <!-- Columna Derecha - Evento y Descripción (dos tarjetas pequeñas) -->
           <div class="col-md-6 d-flex flex-column">
             <!-- Información del Evento -->
-            <div class="card shadow-sm mb-3 flex-fill">
-              <div class="card-header bg-light">
-                <h6 class="mb-0"><i class="fas fa-clock me-2"></i>Información del Evento</h6>
+            <div class="card shadow-sm mb-3 flex-fill bitacora-detail-card">
+              <div class="card-header bitacora-detail-header">
+                <h6 class="mb-0 text-white"><i class="fas fa-clock me-2"></i>Información del Evento</h6>
               </div>
               <div class="card-body">
                 <div class="mb-3">
@@ -212,12 +200,12 @@
               </div>
             </div>
             <!-- Descripción Detallada -->
-            <div class="card shadow-sm flex-fill">
-              <div class="card-header bg-light">
-                <h6 class="mb-0"><i class="fas fa-file-alt me-2"></i>Descripción Detallada</h6>
+            <div class="card shadow-sm flex-fill bitacora-detail-card">
+              <div class="card-header bitacora-detail-header">
+                <h6 class="mb-0 text-white"><i class="fas fa-file-alt me-2"></i>Descripción Detallada</h6>
               </div>
               <div class="card-body">
-                <div id="detalle-descripcion"></div>
+                <p id="detalle-descripcion" class="bitacora-description mb-0"></p>
               </div>
             </div>
           </div>
@@ -231,12 +219,12 @@
 <script src="assets/js/demo/datatables-demo.js"></script>
 
 <!-- php barra de navegacion-->
-<?php include 'vista/complementos/footer.php' ?>
+<?php include 'vista/complementos/footer_root.php' ?>
 
 
 
 <!-- Script para el manejo de bitácora -->
-<script src="assets/js/bitacora.js?v=2"></script>
+<script src="assets/js/bitacora.js?v=<?= filemtime(__DIR__ . '/../../assets/js/bitacora.js') ?>"></script>
 
 
 </body>
