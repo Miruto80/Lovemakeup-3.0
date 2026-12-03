@@ -4,13 +4,17 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
     require __DIR__ . '/vendor/autoload.php';
 
+    $paginaSolicitada = $_POST['pagina'] ?? $_GET['pagina'] ?? '';
+    $paginaSolicitada = is_string($paginaSolicitada)
+        ? preg_replace('/[^a-zA-Z0-9_-]/', '', $paginaSolicitada)
+        : '';
+
     // ============================================
     // RATE LIMITER — solo rutas sensibles (POST)
     // Protege login/olvidoclave/registrocliente contra fuerza bruta.
     // El resto de los POST del sitio no pasa por aquí (evita bloquear carrito/panel admin).
     // ============================================
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $paginaSolicitada = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['pagina'] ?? '');
         $paginasSensibles = ['login', 'olvidoclave', 'registrocliente'];
 
         if (in_array($paginaSolicitada, $paginasSensibles, true)) {
@@ -135,12 +139,7 @@ error_reporting(E_ALL);
     ];
     
     // Obtener la página solicitada
-    $pagina = "catalogo";
-        if (!empty($_GET['pagina'])){
-        $pagina = trim($_GET['pagina']);
-        // Sanitizar para prevenir path traversal
-        $pagina = preg_replace('/[^a-zA-Z0-9_-]/', '', $pagina);
-        }
+    $pagina = $paginaSolicitada !== '' ? $paginaSolicitada : 'catalogo';
 
     // Validar que el archivo del controlador exista
         if (!is_file(__DIR__ . "/controlador/" . $pagina . ".php")){

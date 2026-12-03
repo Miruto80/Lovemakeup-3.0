@@ -162,6 +162,12 @@
       body: formulario
     })
       .then(function (respuesta) {
+        var tipoContenido = respuesta.headers.get('content-type') || '';
+        if (tipoContenido.indexOf('application/json') === -1) {
+          throw new Error(respuesta.redirected
+            ? 'La sesión expiró o no tienes permiso para consultar el diccionario.'
+            : 'El servidor devolvió una respuesta inesperada en lugar de JSON.');
+        }
         return respuesta.json().then(function (datos) {
           if (!respuesta.ok || !datos.success) {
             throw new Error(datos.message || 'No se pudo cargar la estructura.');
