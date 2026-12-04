@@ -81,7 +81,7 @@ if ($json) {
 
                     <div class="flex-shrink-0" >
                         <a href="?pagina=catalogo" class="flex-shrink-0 cursor-pointer focus:outline-none">
-                            <img src="assets/img/logo2.png" alt="LoveMakeup C.A Logo" class="h-12 w-auto object-contain">
+                            <img src="assets/img/img200.png" alt="LoveMakeup C.A Logo" class="h-12 w-auto object-contain">
                         </a>
                     </div>
                 </div>
