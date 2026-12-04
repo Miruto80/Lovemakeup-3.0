@@ -1,3 +1,28 @@
+async function leerRespuestaJson(response) {
+  const contenido = await response.text();
+  try {
+    return JSON.parse(contenido);
+  } catch (error) {
+    if (response.redirected) {
+      const urlFinal = new URL(response.url, window.location.href);
+      if (urlFinal.searchParams.get('pagina') === 'login') {
+        throw new Error('La sesión expiró o ya no tiene permisos. Inicia sesión de nuevo y vuelve a intentar.');
+      }
+    }
+
+    const titulo = contenido.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const detalle = (titulo ? titulo[1] : contenido)
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 180);
+    throw new Error(
+      'El servidor devolvió una respuesta no JSON (HTTP ' + response.status + ').'
+        + (detalle ? ' Detalle: ' + detalle : '')
+    );
+  }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   const button = document.getElementById('manual-backup');
   const message = document.getElementById('manual-backup-message');
@@ -44,7 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         body: body
       });
-      const result = await response.json();
+      const result = await leerRespuestaJson(response);
       if (!response.ok || !result.success) {
         throw new Error(result.message || 'No se pudo completar el respaldo.');
       }
@@ -106,7 +131,7 @@ document.addEventListener('DOMContentLoaded', function () {
           },
           body: new FormData(importForm)
         });
-        const result = await response.json();
+        const result = await leerRespuestaJson(response);
         if (!response.ok || !result.success) {
           throw new Error(result.message || 'No se pudo importar el respaldo.');
         }

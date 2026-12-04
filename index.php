@@ -172,6 +172,16 @@ error_reporting(E_ALL);
     $usuarioLogueado = !empty($_SESSION['id']);
     $nivelRol = isset($_SESSION['nivel_rol']) ? (int)$_SESSION['nivel_rol'] : 0;
     $nombreRol = $_SESSION['nombre_usuario'] ?? '';
+    $solicitudApiBackups = $pagina === 'backups'
+        && $_SERVER['REQUEST_METHOD'] === 'POST'
+        && stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
+    $responderErrorApiBackups = static function (int $status, string $mensaje): void {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        echo json_encode(['success' => false, 'message' => $mensaje], JSON_UNESCAPED_UNICODE);
+        exit;
+    };
     
     // 1. Si el usuario está logueado pero intenta acceder a login, redirigir según su rol
     // EXCEPCIÓN: Permitir acceso a login si viene un POST de cerrar sesión
@@ -211,11 +221,17 @@ error_reporting(E_ALL);
      elseif ($rutaSoloRoot) {
         // Requiere autenticación
         if (!$usuarioLogueado) {
+             if ($solicitudApiBackups) {
+                 $responderErrorApiBackups(401, 'La sesión expiró. Inicia sesión de nuevo.');
+             }
             header("Location: ?pagina=login");
             exit;
         }
         
         if ($nombreRol !== "Desarrollador") {
+             if ($solicitudApiBackups) {
+                 $responderErrorApiBackups(403, 'No tienes permisos para importar respaldos.');
+             }
             $destino = $nivelRol <= 2 ? 'catalogo' : 'home';
             header("Location: ?pagina={$destino}");
             exit;
