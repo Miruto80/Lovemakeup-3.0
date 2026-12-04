@@ -88,5 +88,4 @@ $carrito = $_SESSION['carrito'] ?? [];
     </div>
 </div>
 
-
 <script src="assets/js/carrito.js?v=<?= filemtime('assets/js/carrito.js') ?>"></script>

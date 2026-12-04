@@ -4,6 +4,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+$_SESSION['carrito'] = $_SESSION['carrito'] ?? [];
+
 $sesion_activa = isset($_SESSION["id"]) && !empty($_SESSION["id"]);
 // Función para calcular subtotal de un producto
 function calcularSubtotal($cantidad, $precio_unitario) {
@@ -93,28 +95,34 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (isset($_POST['id'], $_POST['nombre'], $_POST['precio_detal'], $_POST['precio_mayor'], $_POST['cantidad_mayor'], $_POST['imagen'])) {
         $id = $_POST['id'];
 
-
         // Convertimos a float e int lo necesario
         $precio_detal = floatval($_POST['precio_detal']);
         $precio_mayor = floatval($_POST['precio_mayor']);
         $cantidad_mayor = intval($_POST['cantidad_mayor']);
-        $stockDisponible = isset($_POST['stockDisponible']) ? intval($_POST['stockDisponible']) : 0 ;
+        $stockDisponible = isset($_POST['stockDisponible']) ? intval($_POST['stockDisponible']) : 0;
+        $cantidadAgregar = filter_var($_POST['cantidad'] ?? 1, FILTER_VALIDATE_INT);
+
+        if ($cantidadAgregar === false || $cantidadAgregar < 1) {
+            echo json_encode(['success' => false, 'mensaje' => 'La cantidad debe ser al menos 1.']);
+            exit;
+        }
+
+        $cantidadActual = isset($_SESSION['carrito'][$id]) ? intval($_SESSION['carrito'][$id]['cantidad']) : 0;
+        $nuevaCantidad = $cantidadActual + $cantidadAgregar;
+
+        if ($stockDisponible < 1) {
+            echo json_encode(['success' => false, 'mensaje' => 'Producto sin stock.']);
+            exit;
+        }
+
+        if ($nuevaCantidad > $stockDisponible) {
+            echo json_encode(['success' => false, 'mensaje' => 'No puedes agregar más del stock disponible.']);
+            exit;
+        }
 
         if (isset($_SESSION['carrito'][$id])) {
-            $nuevaCantidad = $_SESSION['carrito'][$id]['cantidad'] + 1;
-        
-            if ($nuevaCantidad > $stockDisponible) {
-                echo json_encode(['success' => false, 'mensaje' => 'No puedes agregar más del stock disponible.']);
-                exit;
-            }
-        
             $_SESSION['carrito'][$id]['cantidad'] = $nuevaCantidad;
         } else {
-            if ($stockDisponible < 1) {
-                echo json_encode(['success' => false, 'mensaje' => 'Producto sin stock.']);
-                exit;
-            }
-        
             $_SESSION['carrito'][$id] = [
                 'id' => $id,
                 'nombre' => $_POST['nombre'],
@@ -122,13 +130,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 'precio_detal' => $precio_detal,
                 'precio_mayor' => $precio_mayor,
                 'cantidad_mayor' => $cantidad_mayor,
-                'cantidad' => 1,
+                'cantidad' => $cantidadAgregar,
                 'stockDisponible' => $stockDisponible
             ];
         }
 
         // Determinar precio unitario
-        $cantidad = $_SESSION['carrito'][$id]['cantidad'];
+        $cantidad = $nuevaCantidad;
         $precio_unitario = ($cantidad >= $cantidad_mayor) ? $precio_mayor : $precio_detal;
 
         $_SESSION['carrito'][$id]['precio_unitario'] = $precio_unitario;

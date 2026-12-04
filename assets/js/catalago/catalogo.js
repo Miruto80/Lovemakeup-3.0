@@ -436,12 +436,7 @@ function closeProductModal() {
  */
 function handleModalSubmit(event) {
     event.preventDefault();
-    const productId = document.getElementById('form-id').value;
-    
-    if (typeof agregarAlCarritoDirecto === 'function') {
-        agregarAlCarritoDirecto(productId, 1);
-    }
-
+    openAddQuantityModal(document.getElementById('form-carrito'));
     closeProductModal();
 }
 
@@ -455,6 +450,178 @@ function muestraMensaje(icono, tiempo, titulo, mensaje) {
         showConfirmButton: false,
     });
   }
+
+let formularioCantidadPendiente = null;
+let cantidadMaximaDisponible = 0;
+
+function openAddQuantityModal(formulario) {
+    if (!formulario) return;
+
+    const datosProducto = new FormData(formulario);
+    const idProducto = String(datosProducto.get('id') || '');
+    const stockDisponible = Number.parseInt(datosProducto.get('stockDisponible'), 10);
+    const cantidadEnCarrito = Array.from(document.querySelectorAll('.carrito-dropdown [data-id]'))
+        .find(item => item.getAttribute('data-id') === idProducto)
+        ?.querySelector('.cantidad-texto')?.textContent.match(/^(\d+)/);
+    const cantidadActual = cantidadEnCarrito ? Number.parseInt(cantidadEnCarrito[1], 10) : 0;
+
+    if (!Number.isFinite(stockDisponible) || stockDisponible <= cantidadActual) {
+        muestraMensaje('error', 1800, 'Sin stock disponible', 'No hay más unidades disponibles para este producto.');
+        return;
+    }
+
+    formularioCantidadPendiente = formulario;
+    cantidadMaximaDisponible = stockDisponible - cantidadActual;
+    document.getElementById('addQuantityProductName').textContent = datosProducto.get('nombre') || '';
+    document.getElementById('cantidadSeleccionadaCarrito').textContent = '1';
+    document.getElementById('addQuantityError').classList.add('hidden');
+
+    const modal = document.getElementById('addQuantityModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closeAddQuantityModal() {
+    const modal = document.getElementById('addQuantityModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    formularioCantidadPendiente = null;
+}
+
+function showAddQuantityError(message) {
+    const error = document.getElementById('addQuantityError');
+    error.textContent = message;
+    error.classList.remove('hidden');
+}
+
+function updateCartDrawer(producto, total) {
+    const lista = document.querySelector('.carrito-dropdown');
+    if (!lista) return;
+
+    const id = String(producto.id);
+    let fila = Array.from(lista.children).find(item => item.getAttribute('data-id') === id);
+
+    if (!fila) {
+        Array.from(lista.children)
+            .filter(item => !item.hasAttribute('data-id'))
+            .forEach(item => item.remove());
+
+        fila = document.createElement('div');
+        fila.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100';
+        fila.setAttribute('data-id', id);
+
+        const info = document.createElement('div');
+        info.className = 'pr-2';
+        const nombre = document.createElement('h6');
+        nombre.className = 'text-sm font-semibold text-gray-800 leading-snug';
+        const cantidadTexto = document.createElement('span');
+        cantidadTexto.className = 'text-xs text-gray-500 cantidad-texto';
+        info.append(nombre, cantidadTexto);
+
+        const acciones = document.createElement('div');
+        acciones.className = 'text-end flex flex-col items-end gap-1';
+        const subtotalTexto = document.createElement('span');
+        subtotalTexto.className = 'text-sm font-bold text-gray-900 subtotal-texto';
+        const eliminar = document.createElement('button');
+        eliminar.className = 'btn-eliminar text-xs text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded-md transition-colors';
+        eliminar.setAttribute('data-id', id);
+        eliminar.setAttribute('title', 'Eliminar producto');
+        eliminar.innerHTML = '<i class="fa-solid fa-trash-can"></i> Quitar';
+        acciones.append(subtotalTexto, eliminar);
+        fila.append(info, acciones);
+        lista.appendChild(fila);
+        nombre.textContent = producto.nombre;
+    }
+
+    fila.querySelector('.cantidad-texto').textContent = `${producto.cantidad} x $${producto.precio_unitario}`;
+    fila.querySelector('.subtotal-texto').textContent = `$${producto.subtotal}`;
+
+    const cantidadProductos = lista.querySelectorAll(':scope > [data-id]').length;
+    document.querySelectorAll('.contador').forEach(contador => {
+        contador.textContent = cantidadProductos;
+    });
+
+    const subtotalGeneral = document.getElementById('cartSubtotalUSD');
+    if (subtotalGeneral) subtotalGeneral.textContent = `$${Number(total).toFixed(2)}`;
+
+    const verCarrito = document.getElementById('carritover');
+    if (verCarrito) verCarrito.classList.remove('opacity-50', 'pointer-events-none');
+}
+
+function agregarCantidadAlCarrito() {
+    if (!formularioCantidadPendiente) return;
+
+    const boton = document.getElementById('confirmarCantidadCarrito');
+    const cantidad = Number.parseInt(document.getElementById('cantidadSeleccionadaCarrito').textContent, 10);
+    const datos = new FormData(formularioCantidadPendiente);
+    datos.set('cantidad', String(cantidad));
+    boton.disabled = true;
+
+    fetch('controlador/carrito.php', { method: 'POST', body: datos })
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success) {
+                showAddQuantityError(data.mensaje || 'No se pudo agregar el producto.');
+                return;
+            }
+
+            updateCartDrawer(data.producto, data.total_general);
+            closeAddQuantityModal();
+            muestraMensaje('success', 1200, '¡Agregado!', 'El producto se agregó al carrito.');
+        })
+        .catch(error => {
+            console.error('Error al agregar el producto al carrito:', error);
+            showAddQuantityError('No se pudo completar la solicitud. Inténtalo de nuevo.');
+        })
+        .finally(() => {
+            boton.disabled = false;
+        });
+}
+
+document.addEventListener('click', event => {
+    const botonAgregar = event.target.closest('.btn-agregar-carrito-exterior, #btn-agregar-carrito');
+    if (botonAgregar) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openAddQuantityModal(botonAgregar.closest('form'));
+        return;
+    }
+
+    if (event.target.closest('.btn-cerrar-cantidad') || event.target.id === 'addQuantityModal') {
+        closeAddQuantityModal();
+        return;
+    }
+
+    if (event.target.closest('#restarCantidadCarrito')) {
+        const cantidad = document.getElementById('cantidadSeleccionadaCarrito');
+        cantidad.textContent = String(Math.max(1, Number.parseInt(cantidad.textContent, 10) - 1));
+        return;
+    }
+
+    if (event.target.closest('#sumarCantidadCarrito')) {
+        const cantidad = document.getElementById('cantidadSeleccionadaCarrito');
+        const siguiente = Number.parseInt(cantidad.textContent, 10) + 1;
+        if (siguiente <= cantidadMaximaDisponible) cantidad.textContent = String(siguiente);
+        return;
+    }
+
+    if (event.target.closest('#confirmarCantidadCarrito')) {
+        agregarCantidadAlCarrito();
+    }
+}, true);
+
+document.addEventListener('submit', event => {
+    if (event.target.matches('#form-carrito, .form-carrito-exterior')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openAddQuantityModal(event.target);
+    }
+}, true);
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeAddQuantityModal();
+});
 
 document.addEventListener("DOMContentLoaded", () => {
     const formCarrito = document.getElementById("form-carrito");
