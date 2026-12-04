@@ -57,4 +57,84 @@ class BackupsTest extends TestCase
         self::assertNull($backups->obtenerRutaBackup('../passconfig.env'));
         self::assertNull($backups->obtenerRutaBackup('passconfig.env'));
     }
+
+    public function testImportAllowsExplicitTableReplacementAndSkipsSourceDatabaseSelection(): void
+    {
+        self::assertSame(
+            'drop_table',
+            Backups::clasificarSentenciaImportacion('DROP TABLE IF EXISTS `productos`')
+        );
+        self::assertSame(
+            'create_table',
+            Backups::clasificarSentenciaImportacion('CREATE TABLE `productos` (`id` int)')
+        );
+        self::assertSame(
+            'skip',
+            Backups::clasificarSentenciaImportacion('CREATE DATABASE `origen`')
+        );
+        self::assertSame('skip', Backups::clasificarSentenciaImportacion('USE `origen`'));
+    }
+
+    public function testImportRecognizesVersionCommentWrappedTriggersAndRejectsOtherDrops(): void
+    {
+        self::assertSame(
+            'execute',
+            Backups::clasificarSentenciaImportacion(
+                '/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `ventas_ai` BEFORE INSERT ON `ventas` FOR EACH ROW SET @x = 1 */'
+            )
+        );
+
+        $this->expectException(\RuntimeException::class);
+        Backups::clasificarSentenciaImportacion('DROP DATABASE `origen`');
+    }
+
+    public function testImportRejectsStatementsThatTargetAnotherDatabase(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        Backups::clasificarSentenciaImportacion('DROP TABLE IF EXISTS `otra_base`.`productos`');
+    }
+
+    public function testImportParserKeepsSemicolonsInsideQuotedValues(): void
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'lmk_backup_test_');
+        self::assertNotFalse($ruta);
+        $gzip = gzopen($ruta, 'wb9');
+        self::assertNotFalse($gzip);
+
+        try {
+            gzwrite(
+                $gzip,
+                "-- LoveMakeup database backup\n"
+                    . "-- database: origen\n"
+                    . "-- type: FULL\n"
+                    . "-- created: 2026-12-04T12:00:00-04:00\n"
+                    . "CREATE DATABASE `origen`;\n"
+                    . "USE `origen`;\n"
+                    . "DROP TABLE IF EXISTS `productos`;\n"
+                    . "CREATE TABLE `productos` (`texto` varchar(20));\n"
+                    . "INSERT INTO `productos` VALUES ('valor;con;separadores');\n"
+            );
+            gzclose($gzip);
+
+            $sentencias = [];
+            $backups = new Backups();
+            $metodo = new \ReflectionMethod(Backups::class, 'recorrerSentenciasBackup');
+            $metodo->setAccessible(true);
+            $cantidad = $metodo->invoke(
+                $backups,
+                $ruta,
+                static function (string $sentencia) use (&$sentencias): void {
+                    $sentencias[] = Backups::clasificarSentenciaImportacion($sentencia);
+                }
+            );
+
+            self::assertSame(5, $cantidad);
+            self::assertSame(['skip', 'skip', 'drop_table', 'create_table', 'execute'], $sentencias);
+        } finally {
+            if (is_resource($gzip)) {
+                gzclose($gzip);
+            }
+            @unlink($ruta);
+        }
+    }
 }

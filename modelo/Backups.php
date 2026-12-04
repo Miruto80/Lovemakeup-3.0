@@ -9,6 +9,10 @@ use Throwable;
 
 class Backups extends Conexion
 {
+    private const TAMANO_MAXIMO_IMPORTACION = 52428800;
+    private const TAMANO_MAXIMO_SQL = 536870912;
+    private const TAMANO_MAXIMO_SENTENCIA = 16777216;
+
     private $directorio;
 
     public function __construct()
@@ -253,6 +257,335 @@ class Backups extends Conexion
         }
 
         return $ruta;
+    }
+
+    public function importarBackup(string $ruta, string $baseDatos): array
+    {
+        if (!in_array($baseDatos, $this->obtenerBasesDatos(), true)) {
+            throw new RuntimeException('La base de datos de destino no está configurada.');
+        }
+        if (!is_file($ruta) || !is_readable($ruta)) {
+            throw new RuntimeException('No se puede leer el archivo de respaldo.');
+        }
+        $tamano = filesize($ruta);
+        if ($tamano === false || $tamano > self::TAMANO_MAXIMO_IMPORTACION) {
+            throw new RuntimeException('El respaldo supera el tamaño máximo permitido de 50 MB.');
+        }
+
+        $this->asegurarDirectorio();
+        $lockPath = $this->directorio . DIRECTORY_SEPARATOR . '.application-write.lock';
+        $markerPath = $this->directorio . DIRECTORY_SEPARATOR . '.backup-running';
+        $lock = @fopen($lockPath, 'c');
+        if ($lock === false) {
+            throw new RuntimeException('No se pudo abrir el bloqueo de escrituras de la aplicación.');
+        }
+
+        $marker = @fopen($markerPath, 'x');
+        if ($marker === false) {
+            fclose($lock);
+            throw new RuntimeException('Ya hay otra operación de base de datos en ejecución.');
+        }
+        fwrite($marker, (string) getmypid());
+        fclose($marker);
+
+        $bloqueoAdquirido = false;
+        $conexion = null;
+        $importacionCompletada = false;
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new RuntimeException('No se pudo bloquear temporalmente las escrituras de la aplicación.');
+            }
+            $bloqueoAdquirido = true;
+
+            $conteos = ['drop_table' => 0, 'create_table' => 0];
+            $this->recorrerSentenciasBackup($ruta, static function (string $sentencia) use (&$conteos): void {
+                $tipo = self::clasificarSentenciaImportacion($sentencia);
+                if ($tipo === 'drop_table' || $tipo === 'create_table') {
+                    $conteos[$tipo]++;
+                }
+            });
+            if ($conteos['drop_table'] === 0 || $conteos['create_table'] === 0) {
+                throw new RuntimeException('El archivo no contiene un respaldo FULL válido con tablas para restaurar.');
+            }
+
+            $conexion = $baseDatos === DB_NAME_1 ? $this->getConex1() : $this->getConex2();
+            $ejecutadas = 0;
+            $numeroSentencia = 0;
+            $this->recorrerSentenciasBackup($ruta, static function (string $sentencia) use (
+                $conexion,
+                &$ejecutadas,
+                &$numeroSentencia
+            ): void {
+                $tipo = self::clasificarSentenciaImportacion($sentencia);
+                if ($tipo === 'skip') {
+                    return;
+                }
+                $numeroSentencia++;
+                try {
+                    $conexion->exec(self::quitarDefinerDeSentencia($sentencia));
+                } catch (\PDOException $e) {
+                    throw new RuntimeException(
+                        'Falló la sentencia SQL número ' . $numeroSentencia
+                            . '; la base de datos podría haber quedado parcialmente restaurada.',
+                        0,
+                        $e
+                    );
+                }
+                $ejecutadas++;
+            });
+
+            $importacionCompletada = true;
+            return [
+                'statements' => $ejecutadas,
+                'tables' => $conteos['create_table'],
+                'database' => $baseDatos,
+            ];
+        } finally {
+            if (!$importacionCompletada && $conexion instanceof PDO) {
+                try {
+                    $conexion->exec('UNLOCK TABLES');
+                } catch (\PDOException $e) {
+                    error_log('No se pudieron liberar las tablas tras fallar la importación: ' . $e->getMessage());
+                }
+            }
+            if (is_file($markerPath) && !@unlink($markerPath)) {
+                error_log('No se pudo eliminar el indicador de mantenimiento de la importación.');
+            }
+            if ($bloqueoAdquirido) {
+                flock($lock, LOCK_UN);
+            }
+            fclose($lock);
+        }
+    }
+
+    public static function clasificarSentenciaImportacion(string $sentencia): string
+    {
+        $sql = preg_replace_callback(
+            '/\/\*!(?:\d{5,6})?\s*(.*?)\*\//s',
+            static function (array $coincidencia): string {
+                return $coincidencia[1];
+            },
+            trim($sentencia)
+        );
+        if (!is_string($sql)) {
+            throw new RuntimeException('No se pudo interpretar una sentencia del respaldo.');
+        }
+
+        while (true) {
+            $sql = ltrim($sql);
+            if (preg_match('/^(?:--[^\r\n]*(?:\r?\n|$)|\#[^\r\n]*(?:\r?\n|$)|\/\*.*?\*\/)/s', $sql, $coincidencia)) {
+                $sql = substr($sql, strlen($coincidencia[0]));
+                continue;
+            }
+            break;
+        }
+        $sql = trim($sql);
+        if ($sql === '') {
+            return 'skip';
+        }
+
+        if (preg_match('/^(?:CREATE\s+DATABASE\b|USE\b)/i', $sql)) {
+            return 'skip';
+        }
+        if (
+            preg_match(
+                '/^(?:DROP\s+TABLE\s+IF\s+EXISTS|CREATE\s+TABLE|INSERT\s+INTO|REPLACE\s+INTO|ALTER\s+TABLE|LOCK\s+TABLES)\s+(?:`[^`]+`|[A-Za-z0-9_$]+)\s*\./i',
+                $sql
+            )
+            || preg_match(
+                '/^(?:DROP\s+(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT)\s+IF\s+EXISTS|CREATE\s+(?:(?:ALGORITHM\s*=\s*[A-Z_]+\s+)?(?:DEFINER\s*=\s*(?:`[^`]*`@`[^`]*`|[^\s]+)\s+)?(?:SQL\s+SECURITY\s+(?:DEFINER|INVOKER)\s+)?)(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT))\s+(?:`[^`]+`|[A-Za-z0-9_$]+)\s*\./i',
+                $sql
+            )
+        ) {
+            throw new RuntimeException('El respaldo contiene una referencia a otra base de datos.');
+        }
+        if (preg_match('/^DROP\s+TABLE\s+IF\s+EXISTS\b/i', $sql)) {
+            return 'drop_table';
+        }
+        if (preg_match('/^CREATE\s+TABLE\b/i', $sql)) {
+            return 'create_table';
+        }
+
+        $permitidas = [
+            '/^SET\s+(?!(?:GLOBAL|PERSIST)\b)/i',
+            '/^LOCK\s+TABLES\b/i',
+            '/^UNLOCK\s+TABLES\b/i',
+            '/^INSERT\s+INTO\b/i',
+            '/^REPLACE\s+INTO\b/i',
+            '/^ALTER\s+TABLE\b/i',
+            '/^DROP\s+(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT)\s+IF\s+EXISTS\b/i',
+            '/^CREATE\s+(?:(?:ALGORITHM\s*=\s*[A-Z_]+\s+)?(?:DEFINER\s*=\s*(?:`[^`]*`@`[^`]*`|[^\s]+)\s+)?(?:SQL\s+SECURITY\s+(?:DEFINER|INVOKER)\s+)?)(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT)\b/i',
+            '/^(?:START\s+TRANSACTION|COMMIT|ROLLBACK)\b/i',
+        ];
+        foreach ($permitidas as $patron) {
+            if (preg_match($patron, $sql)) {
+                return 'execute';
+            }
+        }
+
+        throw new RuntimeException('El respaldo contiene una sentencia SQL no permitida.');
+    }
+
+    private static function quitarDefinerDeSentencia(string $sentencia): string
+    {
+        return preg_replace_callback(
+            '/^(\s*CREATE\b.*?\b(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT)\b)/is',
+            static function (array $coincidencia): string {
+                return (string) preg_replace(
+                    '/\s+DEFINER\s*=\s*(?:`[^`]*`@`[^`]*`|[^\s]+)\s*/i',
+                    ' ',
+                    $coincidencia[1]
+                );
+            },
+            $sentencia
+        ) ?? $sentencia;
+    }
+
+    private function recorrerSentenciasBackup(string $ruta, callable $procesar): int
+    {
+        $gzip = @gzopen($ruta, 'rb');
+        if ($gzip === false) {
+            throw new RuntimeException('El archivo no es un respaldo gzip válido.');
+        }
+
+        try {
+            $cabecera = [];
+            for ($linea = 0; $linea < 4; $linea++) {
+                $contenido = @gzgets($gzip);
+                if (!is_string($contenido)) {
+                    throw new RuntimeException('El archivo no contiene los metadatos de un respaldo FULL.');
+                }
+                $cabecera[] = trim($contenido);
+            }
+            if (
+                $cabecera[0] !== '-- LoveMakeup database backup'
+                || !preg_match('/^-- database: [A-Za-z0-9_]+$/D', $cabecera[1])
+                || $cabecera[2] !== '-- type: FULL'
+                || strpos($cabecera[3], '-- created: ') !== 0
+            ) {
+                throw new RuntimeException('Solo se pueden importar respaldos FULL creados por LoveMakeup.');
+            }
+
+            $delimitador = ';';
+            $sentencia = '';
+            $comillas = null;
+            $comentarioLinea = false;
+            $comentarioBloque = false;
+            $totalBytes = array_sum(array_map('strlen', $cabecera));
+            $cantidad = 0;
+
+            while (($linea = @gzgets($gzip, self::TAMANO_MAXIMO_SENTENCIA + 2)) !== false) {
+                $totalBytes += strlen($linea);
+                if ($totalBytes > self::TAMANO_MAXIMO_SQL) {
+                    throw new RuntimeException('El respaldo descomprimido supera el tamaño máximo de 512 MB.');
+                }
+
+                $directiva = rtrim($linea, "\r\n");
+                if (
+                    $comillas === null
+                    && !$comentarioLinea
+                    && !$comentarioBloque
+                    && trim($sentencia) === ''
+                    && preg_match('/^\s*DELIMITER\s+(\S+)\s*$/i', $directiva, $coincidencia)
+                ) {
+                    $delimitador = $coincidencia[1];
+                    if (strlen($delimitador) > 16) {
+                        throw new RuntimeException('El respaldo contiene un delimitador SQL inválido.');
+                    }
+                    continue;
+                }
+
+                $longitud = strlen($linea);
+                for ($indice = 0; $indice < $longitud;) {
+                    if (
+                        $comillas === null
+                        && !$comentarioLinea
+                        && !$comentarioBloque
+                        && substr($linea, $indice, strlen($delimitador)) === $delimitador
+                    ) {
+                        $sql = trim($sentencia);
+                        if ($sql !== '') {
+                            $procesar($sql);
+                            $cantidad++;
+                        }
+                        $sentencia = '';
+                        $indice += strlen($delimitador);
+                        continue;
+                    }
+
+                    $caracter = $linea[$indice];
+                    $siguiente = $indice + 1 < $longitud ? $linea[$indice + 1] : '';
+                    $sentencia .= $caracter;
+
+                    if ($comentarioLinea) {
+                        if ($caracter === "\n") {
+                            $comentarioLinea = false;
+                        }
+                        $indice++;
+                    } elseif ($comentarioBloque) {
+                        if ($caracter === '*' && $siguiente === '/') {
+                            $sentencia .= '/';
+                            $comentarioBloque = false;
+                            $indice += 2;
+                        } else {
+                            $indice++;
+                        }
+                    } elseif ($comillas !== null) {
+                        if ($caracter === '\\' && $siguiente !== '') {
+                            $sentencia .= $siguiente;
+                            $indice += 2;
+                        } elseif ($caracter === $comillas && $siguiente === $comillas) {
+                            $sentencia .= $siguiente;
+                            $indice += 2;
+                        } else {
+                            if ($caracter === $comillas) {
+                                $comillas = null;
+                            }
+                            $indice++;
+                        }
+                    } elseif (($caracter === '-' && $siguiente === '-' && (
+                        $indice + 2 >= $longitud || ord($linea[$indice + 2]) <= 32
+                    )) || $caracter === '#') {
+                        $comentarioLinea = true;
+                        if ($caracter === '-') {
+                            $sentencia .= '-';
+                            $indice += 2;
+                        } else {
+                            $indice++;
+                        }
+                    } elseif ($caracter === '/' && $siguiente === '*') {
+                        $sentencia .= '*';
+                        $comentarioBloque = true;
+                        $indice += 2;
+                    } elseif ($caracter === "'" || $caracter === '"' || $caracter === '`') {
+                        $comillas = $caracter;
+                        $indice++;
+                    } else {
+                        $indice++;
+                    }
+
+                    if (strlen($sentencia) > self::TAMANO_MAXIMO_SENTENCIA) {
+                        throw new RuntimeException('Una sentencia SQL del respaldo supera el tamaño máximo de 16 MB.');
+                    }
+                }
+            }
+
+            if (!gzeof($gzip)) {
+                throw new RuntimeException('No se pudo leer completamente el archivo de respaldo.');
+            }
+            if ($comillas !== null || $comentarioBloque) {
+                throw new RuntimeException('El respaldo termina con una sentencia SQL incompleta.');
+            }
+            if (trim($sentencia) !== '') {
+                if (self::clasificarSentenciaImportacion($sentencia) !== 'skip') {
+                    throw new RuntimeException('El respaldo termina con una sentencia SQL sin delimitador.');
+                }
+            }
+
+            return $cantidad;
+        } finally {
+            gzclose($gzip);
+        }
     }
 
     public function obtenerUltimaEjecucion(): array

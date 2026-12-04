@@ -45,6 +45,9 @@ $badgeEstado = [
     .backup-notice-success {
       border-left: 4px solid #198754;
     }
+    .backup-notice-warning {
+      border-left: 4px solid #ffc107;
+    }
   </style>
 </head>
 <body class="g-sidenav-show bg-gray-100 dic">
@@ -109,6 +112,45 @@ $badgeEstado = [
             </div>
             <div class="backup-notice d-none mt-3 mb-0" id="manual-backup-message" role="status" aria-live="polite"></div>
            
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mb-4">
+      <div class="col-12">
+        <div class="card div-principal">
+          <div class="card-body">
+            <h4 class="text-white mb-2"><i class="fas fa-upload texto-rosa me-2" aria-hidden="true"></i>Importar respaldo en Hostinger</h4>
+            <p class="text-white-50 mb-3">Sube un respaldo FULL de LoveMakeup (.sql.gz) y elige la base de datos configurada como destino.</p>
+            <div class="backup-notice backup-notice-warning mb-3" role="note">
+              La importación reemplaza las tablas incluidas en el respaldo mediante <code>DROP TABLE IF EXISTS</code>.
+              No se puede deshacer. Usa un respaldo de confianza y verifica cuidadosamente el destino.
+            </div>
+            <form id="import-backup-form" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="<?php echo $escapar($csrfToken) ?>">
+              <input type="hidden" name="accion" value="importar_backup">
+              <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-5">
+                  <label for="backup-file" class="form-label text-white">Respaldo FULL (.sql.gz, máximo 50 MB)</label>
+                  <input class="form-control" type="file" id="backup-file" name="archivo_respaldo" accept=".sql.gz,application/gzip" required>
+                </div>
+                <div class="col-12 col-lg-4">
+                  <label for="backup-database" class="form-label text-white">Base de datos de destino</label>
+                  <select class="form-select" id="backup-database" name="base_datos" required>
+                    <?php foreach ($basesImportacion as $baseImportacion): ?>
+                      <option value="<?php echo $escapar($baseImportacion) ?>"><?php echo $escapar($baseImportacion) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="col-12 col-lg-3">
+                  <button type="submit" class="btn btn-warning mb-0 w-100" id="import-backup-button">
+                    <i class="fas fa-upload me-1" aria-hidden="true"></i>Importar respaldo
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div class="backup-notice d-none mt-3 mb-0" id="import-backup-message" role="status" aria-live="polite"></div>
           </div>
         </div>
       </div>

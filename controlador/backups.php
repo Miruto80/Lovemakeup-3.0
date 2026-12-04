@@ -36,7 +36,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_string($tokenSesion) || !is_string($tokenSolicitud) || $tokenSesion === '' || !hash_equals($tokenSesion, $tokenSolicitud)) {
         $responder(403, ['success' => false, 'message' => 'La sesión expiró. Recarga la página e inténtalo nuevamente.']);
     }
-    if (($_POST['accion'] ?? '') !== 'ejecutar_manual') {
+
+    $accion = $_POST['accion'] ?? '';
+    if ($accion === 'importar_backup') {
+        $archivo = $_FILES['archivo_respaldo'] ?? null;
+        if (
+            !is_array($archivo)
+            || !isset($archivo['error'], $archivo['name'], $archivo['tmp_name'])
+            || !is_int($archivo['error'])
+            || !is_string($archivo['name'])
+            || !is_string($archivo['tmp_name'])
+        ) {
+            $responder(400, ['success' => false, 'message' => 'Selecciona un archivo de respaldo FULL (.sql.gz).']);
+        }
+        if ($archivo['error'] !== UPLOAD_ERR_OK) {
+            $status = in_array($archivo['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 400;
+            $mensaje = $status === 413
+                ? 'El archivo supera el límite de carga del servidor o los 50 MB permitidos.'
+                : 'No se pudo recibir el archivo de respaldo.';
+            $responder($status, ['success' => false, 'message' => $mensaje]);
+        }
+
+        $nombreArchivo = basename(str_replace('\\', '/', $archivo['name']));
+        if (!preg_match('/\.sql\.gz$/i', $nombreArchivo)) {
+            $responder(400, ['success' => false, 'message' => 'El archivo debe tener formato .sql.gz.']);
+        }
+        if (!is_uploaded_file($archivo['tmp_name'])) {
+            $responder(400, ['success' => false, 'message' => 'El archivo recibido no es una carga válida.']);
+        }
+
+        $baseDatos = $_POST['base_datos'] ?? '';
+        if (!is_string($baseDatos) || !in_array($baseDatos, [DB_NAME_1, DB_NAME_2], true)) {
+            $responder(400, ['success' => false, 'message' => 'Selecciona una base de datos configurada.']);
+        }
+
+        \Seguridad\BackupWriteGate::prepararEjecucionManual();
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (function_exists('set_time_limit') && !set_time_limit(0)) {
+            $responder(500, [
+                'success' => false,
+                'message' => 'El servidor no permite mantener activa la solicitud el tiempo necesario para importar el respaldo.',
+            ]);
+        }
+
+        try {
+            $resultado = $objBackups->importarBackup($archivo['tmp_name'], $baseDatos);
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                try {
+                    registrarBitacora(
+                        'IMPORTACIÓN DE RESPALDO',
+                        'Archivo ' . $nombreArchivo . '; destino: ' . $baseDatos
+                            . '; tablas restauradas: ' . $resultado['tables'],
+                        'Backups'
+                    );
+                } catch (\Throwable $e) {
+                    error_log('La importación terminó, pero no se pudo registrar en bitácora: ' . $e->getMessage());
+                }
+                session_write_close();
+            }
+
+            $responder(200, [
+                'success' => true,
+                'message' => 'Respaldo importado correctamente en ' . $baseDatos . '.',
+                'tables' => $resultado['tables'],
+            ]);
+        } catch (\Throwable $e) {
+            $detalle = $e->getPrevious() !== null ? ' ' . $e->getPrevious()->getMessage() : '';
+            error_log('Error al importar respaldo en ' . $baseDatos . ': ' . $e->getMessage() . $detalle);
+            $responder(500, [
+                'success' => false,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    if ($accion !== 'ejecutar_manual') {
         $responder(400, ['success' => false, 'message' => 'La acción solicitada no es válida.']);
     }
 
@@ -115,6 +194,7 @@ if (isset($_GET['descargar'])) {
 
 $pagina_actual = 'backups';
 $errorBackups = null;
+$basesImportacion = [DB_NAME_1, DB_NAME_2];
 $csrfToken = $_SESSION['csrf_backups'] ?? '';
 if (!is_string($csrfToken) || $csrfToken === '') {
     $csrfToken = bin2hex(random_bytes(32));

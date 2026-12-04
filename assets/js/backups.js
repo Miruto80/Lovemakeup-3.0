@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', function () {
   const button = document.getElementById('manual-backup');
   const message = document.getElementById('manual-backup-message');
+  const importForm = document.getElementById('import-backup-form');
+  const importButton = document.getElementById('import-backup-button');
+  const importMessage = document.getElementById('import-backup-message');
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   if (!button || !message) {
@@ -58,4 +61,66 @@ document.addEventListener('DOMContentLoaded', function () {
       button.innerHTML = '<i class="fas fa-play me-1" aria-hidden="true"></i>Hacer respaldo ahora';
     }
   });
+
+  if (importForm && importButton && importMessage) {
+    importForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const fileInput = document.getElementById('backup-file');
+      const databaseInput = document.getElementById('backup-database');
+      const file = fileInput?.files?.[0];
+      const database = databaseInput?.value || '';
+
+      if (!file) {
+        importMessage.className = 'backup-notice backup-notice-error mt-3 mb-0';
+        importMessage.textContent = 'Selecciona un archivo de respaldo FULL (.sql.gz).';
+        return;
+      }
+
+      const confirmResult = await Swal.fire({
+        title: '¿Importar el respaldo?',
+        text: 'Se reemplazarán las tablas incluidas en ' + database + ' con los datos de "' + file.name + '". Esta acción no se puede deshacer.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, importar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#d39e00',
+        reverseButtons: true
+      });
+
+      if (!confirmResult.isConfirmed) {
+        return;
+      }
+
+      importButton.disabled = true;
+      importButton.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Importando...';
+      importMessage.className = 'backup-notice backup-notice-info mt-3 mb-0';
+      importMessage.textContent = 'Importando el respaldo. Las escrituras de la aplicación se rechazarán temporalmente.';
+
+      try {
+        const response = await fetch('?pagina=backups', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: new FormData(importForm)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'No se pudo importar el respaldo.');
+        }
+
+        importMessage.className = 'backup-notice backup-notice-success mt-3 mb-0';
+        importMessage.textContent = result.message + ' Tablas restauradas: ' + result.tables + '.';
+        importButton.disabled = false;
+        importButton.innerHTML = '<i class="fas fa-upload me-1" aria-hidden="true"></i>Importar respaldo';
+      } catch (error) {
+        importMessage.className = 'backup-notice backup-notice-error mt-3 mb-0';
+        importMessage.textContent = error.message || 'No se pudo importar el respaldo.';
+        importButton.disabled = false;
+        importButton.innerHTML = '<i class="fas fa-upload me-1" aria-hidden="true"></i>Importar respaldo';
+      }
+    });
+  }
 });
