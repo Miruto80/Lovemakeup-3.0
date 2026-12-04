@@ -10,6 +10,8 @@
             </button>
         </div>
 
+        <img id="addQuantityProductImage" class="mx-auto mb-5 hidden h-32 w-32 rounded-xl bg-gray-50 object-contain p-2" alt="">
+
         <div class="mb-5 flex items-center justify-center gap-8 rounded-xl border border-pink-100 bg-pink-50/50 p-3">
             <button type="button" id="restarCantidadCarrito" class="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-700 text-white hover:bg-pink-800" aria-label="Restar una unidad">
                 <i class="fa-solid fa-minus"></i>

@@ -140,7 +140,7 @@ if ($json) {
                             <button onclick="toggleCartDrawer(true)" class="help-carrito relative flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-accent-fuchsia to-pink-600 hover:from-pink-700 hover:to-accent-fuchsia text-white px-3 sm:px-4 py-2.5 rounded-full shadow-lg shadow-pink-500/20 text-xs font-bold transition-all transform active:scale-95">
                                 <i class="fa-solid fa-cart-shopping  text-sm"></i>
                                 <span class="hidden sm:inline">Carrito</span>
-                                <span id="cartCountBadge" class="bg-white text-accent-fuchsia rounded-full text-[11px] font-extrabold px-1.5 py-0.2 min-w-[20px] text-center"> <?php echo count($carrito); ?>   </span>
+                                <span id="cartCountBadge" class="bg-white text-accent-fuchsia rounded-full text-[11px] font-extrabold px-1.5 py-0.2 min-w-[20px] text-center"><?= $cantidadTotalCarrito ?? 0 ?></span>
                             </button>
                         <?php endif; ?>
 

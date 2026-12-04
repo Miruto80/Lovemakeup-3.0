@@ -472,9 +472,22 @@ function openAddQuantityModal(formulario) {
 
     formularioCantidadPendiente = formulario;
     cantidadMaximaDisponible = stockDisponible - cantidadActual;
-    document.getElementById('addQuantityProductName').textContent = datosProducto.get('nombre') || '';
+    const nombreProducto = datosProducto.get('nombre') || '';
+    const imagenProducto = document.getElementById('addQuantityProductImage');
+    const urlImagen = datosProducto.get('imagen');
+
+    document.getElementById('addQuantityProductName').textContent = nombreProducto;
     document.getElementById('cantidadSeleccionadaCarrito').textContent = '1';
     document.getElementById('addQuantityError').classList.add('hidden');
+    imagenProducto.alt = nombreProducto;
+    imagenProducto.onerror = () => imagenProducto.classList.add('hidden');
+    if (urlImagen) {
+        imagenProducto.src = urlImagen;
+        imagenProducto.classList.remove('hidden');
+    } else {
+        imagenProducto.removeAttribute('src');
+        imagenProducto.classList.add('hidden');
+    }
 
     const modal = document.getElementById('addQuantityModal');
     modal.classList.remove('hidden');
@@ -537,10 +550,7 @@ function updateCartDrawer(producto, total) {
     fila.querySelector('.cantidad-texto').textContent = `${producto.cantidad} x $${producto.precio_unitario}`;
     fila.querySelector('.subtotal-texto').textContent = `$${producto.subtotal}`;
 
-    const cantidadProductos = lista.querySelectorAll(':scope > [data-id]').length;
-    document.querySelectorAll('.contador').forEach(contador => {
-        contador.textContent = cantidadProductos;
-    });
+    actualizarContadorGlobal();
 
     const subtotalGeneral = document.getElementById('cartSubtotalUSD');
     if (subtotalGeneral) subtotalGeneral.textContent = `$${Number(total).toFixed(2)}`;

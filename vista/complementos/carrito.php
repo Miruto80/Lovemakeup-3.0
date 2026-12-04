@@ -1,6 +1,10 @@
 <?php
 
 $carrito = $_SESSION['carrito'] ?? [];
+$cantidadTotalCarrito = 0;
+foreach ($carrito as $itemCarrito) {
+    $cantidadTotalCarrito += max(0, (int)($itemCarrito['cantidad'] ?? 0));
+}
 ?> 
 
 

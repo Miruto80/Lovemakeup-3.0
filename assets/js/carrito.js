@@ -53,6 +53,7 @@ function actualizarCantidad(id, accion) {
                 }
             }
 
+            actualizarContadorGlobal();
             actualizarTotal(data.total);
         } else {
             console.error('Error al actualizar cantidad:', data.message || data);
@@ -84,10 +85,20 @@ function eliminarProducto(id) {
 }
 
 function actualizarContadorGlobal() {
-    const totalItems = document.querySelectorAll('#listgroup > div[data-id]').length;
+    const items = Array.from(document.querySelectorAll('#listgroup > div[data-id]'));
+    const totalItems = items.length;
+    const totalUnidades = items.reduce((total, item) => {
+        const cantidadTexto = item.querySelector('.cantidad-texto')?.textContent || '';
+        const cantidad = Number.parseInt(cantidadTexto.match(/^(\d+)/)?.[1] || '0', 10);
+        return total + cantidad;
+    }, 0);
+
     document.querySelectorAll('.contador').forEach(el => {
         el.textContent = totalItems;
     });
+
+    const insigniaCarrito = document.getElementById('cartCountBadge');
+    if (insigniaCarrito) insigniaCarrito.textContent = totalUnidades;
 }
 
 function actualizarTotal(montoBackend) {
