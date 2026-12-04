@@ -206,59 +206,10 @@ function verDetalles(id) {
         case 'CAMBIO_ESTADO': badgeClass = 'bg-warning'; break;
         default: badgeClass = 'bg-secondary';
       }
-      $('#detalle-accion').html(`<span class="badge ${badgeClass}">${response.accion || 'N/A'}</span>`);
-      
-       // Descripción limpia sin prefijos (igual que en la tabla)
-       let desc = response.descripcion || '';
-       let descHtml = '';
-       
-       if (!desc) {
-         descHtml = '<span class="text-muted">Sin descripción</span>';
-       } else {
-         let descLimpia = desc;
-         
-         // Si tiene pipes, extraer solo la parte de Descripcion:
-         if (desc.indexOf('|') !== -1) {
-           // Buscar la parte después de "Descripcion:" o "Descripción:"
-           let descMatch = desc.match(/Descripci[oó]n:\s*(.+?)(?:\s*\||$)/i);
-           if (descMatch) {
-             descLimpia = descMatch[1].trim();
-           } else {
-             // Si no encuentra "Descripcion:", tomar la última parte después del último pipe
-             let partes = desc.split('|');
-             descLimpia = partes[partes.length - 1].trim();
-           }
-         }
-         
-         // ELIMINAR CUALQUIER PREFIJO "Descripcion:" o "Descripción:" que pueda quedar (en cualquier caso)
-         descLimpia = descLimpia.replace(/^Descripci[oó]n:\s*/gi, '');
-         descLimpia = descLimpia.replace(/Descripci[oó]n:\s*/gi, '');
-         descLimpia = descLimpia.replace(/DESCRIPCION:\s*/gi, '');
-         descLimpia = descLimpia.replace(/descripcion:\s*/gi, '');
-         
-         // Extraer módulo si existe al final entre corchetes
-         let moduloMatch = descLimpia.match(/\[(.*?)\]$/);
-         let modulo = '';
-         if (moduloMatch) {
-           modulo = moduloMatch[1];
-           descLimpia = descLimpia.replace(/\[(.*?)\]$/, '').trim();
-         }
-         
-         // Si después de limpiar está vacía y hay módulo
-         if (!descLimpia && response.accion === 'ACCESO A MÓDULO' && modulo) {
-           descLimpia = 'Usuario accedió al módulo';
-         }
-         
-         // Construir HTML - asegurar que no haya "Descripcion:" restante
-         descLimpia = descLimpia.trim();
-         descHtml = '<p class="mb-0">' + descLimpia;
-         if (modulo) {
-           descHtml += ' <span class="badge bg-primary">[' + modulo + ']</span>';
-         }
-         descHtml += '</p>';
-       }
-       
-       $('#detalle-descripcion').html(descHtml);
+      $('#detalle-accion')
+        .empty()
+        .append($('<span>').addClass('badge').addClass(badgeClass).text(response.accion || 'N/A'));
+      $('#detalle-descripcion').text(response.descripcion || 'Sin descripción');
       
       $('#detallesModal').modal('show');
     },

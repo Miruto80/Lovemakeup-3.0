@@ -6,6 +6,23 @@ $(function () {
     $('#logsError').text(mensaje).removeClass('d-none');
   }
 
+  function filtrarLogs() {
+    const termino = String($('#buscarLogs').val() || '').trim().toLocaleLowerCase('es');
+    let visibles = 0;
+    const $items = $('#logsList').children();
+
+    $items.each(function () {
+      const nombre = String($(this).data('nombre') || '').toLocaleLowerCase('es');
+      const coincide = nombre.includes(termino);
+      $(this).toggle(coincide);
+      if (coincide) {
+        visibles += 1;
+      }
+    });
+
+    $('#logsNoResults').toggleClass('d-none', $items.length === 0 || visibles > 0);
+  }
+
   function descargarArchivo(nombre) {
     const datos = new FormData();
     datos.append('descargar_log', nombre);
@@ -99,14 +116,15 @@ $(function () {
 
         respuesta.logs.forEach(function (log) {
           const nombre = String(log.nombre || '');
-          const $item = $('<div>').addClass('list-group-item');
-          const $contenido = $('<div>').addClass('d-flex flex-column flex-sm-row justify-content-between gap-2');
+          const $item = $('<div>').addClass('list-group-item div-principal');
+          $item.data('nombre', nombre);
+          const $contenido = $('<div>').addClass('d-flex flex-column flex-sm-row justify-content-between gap-2 div-principal');
           const $datos = $('<div>').addClass('min-w-0');
           $('<strong>').addClass('d-block text-break').text(nombre).appendTo($datos);
           $('<small>').addClass('d-block text-muted').text('Modificado: ' + (log.modificado || 'N/D')).appendTo($datos);
           $('<small>').addClass('d-block text-muted').text('Tamaño: ' + Number(log.tamano_bytes || 0).toLocaleString('es-VE') + ' bytes').appendTo($datos);
 
-          const $acciones = $('<div>').addClass('d-flex flex-shrink-0 gap-1 align-items-start');
+          const $acciones = $('<div>').addClass('d-flex flex-shrink-0 gap-1 align-items-start div-principal');
           $('<button>')
             .attr({ type: 'button', 'aria-label': 'Visualizar ' + nombre })
             .addClass('btn btn-outline-primary btn-sm mb-0 js-ver-log')
@@ -127,6 +145,7 @@ $(function () {
         if (respuesta.logs.length === 0) {
           $('#logsEmpty').removeClass('d-none');
         }
+        filtrarLogs();
       },
       error: function (xhr) {
         mostrarError(
@@ -142,6 +161,7 @@ $(function () {
   }
 
   $('#actualizarLogs').on('click', cargarListaLogs);
+  $('#buscarLogs').on('input', filtrarLogs);
   $('#logsList').on('click', '.js-ver-log', function () {
     cargarLog($(this).data('nombre'));
   });

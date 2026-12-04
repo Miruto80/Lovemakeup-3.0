@@ -37,6 +37,11 @@ if ($json) {
   <!-- SALUDO + DOLAR -->
    <?php 
         $pagina_actual = $_GET['pagina'] ?? 'catalogo'; 
+        $esDesarrollador = $sesion_activa
+            && (($_SESSION['nombre_usuario'] ?? '') === 'Desarrollador');
+        $paginaRetorno = $esDesarrollador ? 'root_home' : 'home';
+        $mostrarAccesoPanel = $sesion_activa
+            && ((int)($_SESSION['nivel_rol'] ?? 0) === 3 || $esDesarrollador);
 
         // Clases CSS para el estado activo e inactivo
         $clase_activa = "text-accent-fuchsia font-bold border-b-2 border-accent-fuchsia";
@@ -141,10 +146,10 @@ if ($json) {
 
                     <?php endif; ?> 
 
-                    <?php if($sesion_activa && $_SESSION["nivel_rol"] == 3) { ?>
-                        <a href="?pagina=home" class="relative flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-accent-fuchsia to-pink-600 hover:from-pink-700 hover:to-accent-fuchsia text-white px-3 sm:px-4 py-2.5 rounded-full shadow-lg shadow-pink-500/20 text-xs font-bold transition-all transform active:scale-95">
-                            <i class="fa-solid fa-share text-sm"></i>
-                            <span class="hidden sm:inline">Volver</span>
+                    <?php if ($mostrarAccesoPanel) { ?>
+                        <a href="?pagina=<?= $paginaRetorno ?>" title="<?= $esDesarrollador ? 'Volver al Panel Root' : 'Volver al panel administrativo' ?>" class="relative flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-accent-fuchsia to-pink-600 hover:from-pink-700 hover:to-accent-fuchsia text-white px-3 sm:px-4 py-2.5 rounded-full shadow-lg shadow-pink-500/20 text-xs font-bold transition-all transform active:scale-95">
+                            <i class="fa-solid fa-arrow-left text-sm"></i>
+                            <span class="hidden sm:inline"><?= $esDesarrollador ? 'Panel Root' : 'Volver' ?></span>
                         </a>
                     <?php } ?>
                   
@@ -281,11 +286,11 @@ if ($json) {
                             <a href="?pagina=catalogo_datos"  class="w-full text-left px-4 py-3 rounded-2xl hover:bg-pink-50 hover:text-accent-fuchsia flex items-center gap-3">
                                 <i class="fa-solid fa-user-gear w-5 text-accent-fuchsia"></i> Mis Datos Personales
                             </a>
-                        <?php } else if($sesion_activa && $_SESSION["nivel_rol"] == 3){ ?>
+                        <?php } else if ($mostrarAccesoPanel) { ?>
                             <div class="my-2 border-t border-pink-100"> </div>
 
-                            <a href="?pagina=home"  class="w-full text-left px-4 py-3 rounded-2xl hover:bg-pink-50 hover:text-accent-fuchsia flex items-center justify-between">
-                                <span class="flex items-center gap-3"><i class="fa-solid fa-share w-5 text-accent-fuchsia"></i> volver </span>
+                            <a href="?pagina=<?= $paginaRetorno ?>" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-pink-50 hover:text-accent-fuchsia flex items-center justify-between">
+                                <span class="flex items-center gap-3"><i class="fa-solid fa-arrow-left w-5 text-accent-fuchsia"></i> <?= $esDesarrollador ? 'Volver al Panel Root' : 'Volver' ?> </span>
                             </a>
                         <?php } ?>
                     </div>

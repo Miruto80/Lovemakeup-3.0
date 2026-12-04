@@ -20,14 +20,21 @@ if (
         echo json_encode(['error' => 'Sesión no válida']);
         exit;
     }
+
+    if (($_SESSION["nombre_usuario"] ?? '') !== 'Desarrollador') {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'Acceso denegado']);
+        exit;
+    }
     
     // Incluir dependencias necesarias
     require_once 'verificarsession.php';
     require_once 'permiso.php';
     
-    // Validar que no sea cliente
-    if (isset($_SESSION["nivel_rol"]) && $_SESSION["nivel_rol"] == 1) {
-        header('Content-Type: application/json');
+    if (!tieneAcceso(15, 1)) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['error' => 'Acceso denegado']);
         exit;
     }
@@ -151,9 +158,10 @@ if (!empty($_SESSION['id'])) {
     require_once 'verificarsession.php';
 }
 
-// Validar que no sea cliente
-if (isset($_SESSION["nivel_rol"]) && $_SESSION["nivel_rol"] == 1) {
-    header("Location: ?pagina=catalogo");
+// Limitar la bitácora al desarrollador
+if (($_SESSION["nombre_usuario"] ?? '') !== 'Desarrollador') {
+    $destino = (int)($_SESSION["nivel_rol"] ?? 0) <= 1 ? 'catalogo' : 'home';
+    header("Location: ?pagina={$destino}");
     exit();
 }
 
@@ -195,7 +203,7 @@ function registrarEnBitacora($accion, $modulo, $detalle = '') {
 
 // Verificar permisos y mostrar vista
 // Módulo 15 = Bitácora según la base de datos
-if ($_SESSION["nivel_rol"] == 3 && tieneAcceso(15, 1)) {
+if (($_SESSION["nombre_usuario"] ?? '') === 'Desarrollador' && tieneAcceso(15, 1)) {
     // Registrar acceso al módulo de bitácora (solo en carga normal, no en AJAX)
     // Esto es independiente de otros módulos
     if (!isset($_POST['detalles']) && !isset($_POST['limpiar']) && !isset($_POST['eliminar_registro']) && !isset($_POST['cargar_mas'])) {

@@ -268,7 +268,7 @@ let modalIndexActual = 0;
 
 function openModal(element) {
     const e = window.event;
-    if (e && e.target) {
+    if (e && e.target instanceof Element) {
         if (e.target.closest('.btn-favorito') || e.target.closest('a[href*="pagina=login"]') || e.target.closest('.btn-login')) {
             return; 
         }
@@ -833,6 +833,24 @@ $('#btnAyuda1').on("click", function () {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  const parametros = new URLSearchParams(window.location.search);
+  const productoAngel = parametros.get('angelProducto');
+  if (productoAngel) {
+    const tarjeta = Array.from(document.querySelectorAll('.product-item[data-id]'))
+      .find((elemento) => elemento.dataset.id === productoAngel);
+    if (tarjeta && document.getElementById('productDetailModal')) {
+      openModal(tarjeta);
+    }
+
+    parametros.delete('angelProducto');
+    const busqueda = parametros.toString();
+    window.history.replaceState(
+      {},
+      document.title,
+      `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`
+    );
+  }
+
   document.body.addEventListener('click', e => {
     const btn = e.target.closest('.btn-favorito');
     if (!btn) return;

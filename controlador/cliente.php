@@ -1,11 +1,11 @@
 <?php  
 use LoveMakeup\Proyecto\Modelo\Cliente; 
-use LoveMakeup\Proyecto\Modelo\Bitacora;
 
 // Iniciar sesión solo si no está ya iniciada
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+require_once __DIR__ . '/bitacora_helper.php';
 //--
 if (!empty($_SESSION['id'])) {
     require_once 'verificarsession.php';
@@ -43,18 +43,6 @@ $total_registros = $objcliente->contarTotal();
         return false;
     }
     
-    function registrarBitacora($accion, $descripcion) {
-        //FUNCION PARA REGISTRAR LA BITACORA
-        $datos = [
-            'id_persona'  => $_SESSION["id"],
-            'accion'      => $accion,
-            'descripcion' => $descripcion
-        ];
-
-        // Instanciamos y registramos
-        $bitacoraObj = new Bitacora();
-        return $bitacoraObj->registrarOperacion($accion, 'Cliente', $datos);
-    }
 //-----
 if(isset($_POST['actualizar'])){ //--------------------------------- ACTUALIZAR DATOS DEL CLIENTES
 //-------

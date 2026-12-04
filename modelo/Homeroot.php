@@ -143,70 +143,113 @@ class Homeroot extends Conexion {
     }
 
 
-   public function obtenerInfoBDConexion($pdo, $nombreBD) {
-        $inicio = microtime(true);
+    public function obtenerInfoBDConexion(PDO $pdo, string $nombreConfigurado): array
+    {
+        $nombreBD = $nombreConfigurado;
         $activa = false;
-        $tamanoBytes = 0;
+        $tamanoBytes = null;
+        $tamanoDisponible = false;
+        $tiempoRespuestaMs = null;
+        $mensaje = null;
 
-        if ($pdo instanceof PDO) {
-            try {
-
-                $test = $pdo->query("SELECT 1");
-                if ($test !== false) {
-                    $activa = true;
-
-                    $sql = "SHOW TABLE STATUS FROM `$nombreBD`";
-                    $stmt = $pdo->query($sql);
-                    
-                    if ($stmt) {
-                        $tablas = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                        foreach ($tablas as $tabla) {
-                            $tamanoBytes += ($tabla['Data_length'] + $tabla['Index_length']);
-                        }
-                    }
-                }
-            } catch (Exception $e) {
-                $activa = false;
+        try {
+            $consultaNombre = $pdo->query('SELECT DATABASE()');
+            $nombreActual = $consultaNombre->fetchColumn();
+            if (!is_string($nombreActual) || $nombreActual === '') {
+                throw new \RuntimeException('La conexión no tiene una base de datos seleccionada.');
             }
+            $nombreBD = $nombreActual;
+
+            $inicio = microtime(true);
+            $consultaConexion = $pdo->query('SELECT 1');
+            if ($consultaConexion === false) {
+                throw new \RuntimeException('La prueba de conexión no devolvió resultados.');
+            }
+            $consultaConexion->closeCursor();
+            $tiempoRespuestaMs = round((microtime(true) - $inicio) * 1000, 2);
+            $activa = true;
+
+            try {
+                $consultaTamano = $pdo->prepare(
+                    'SELECT COALESCE(SUM(COALESCE(DATA_LENGTH, 0) + COALESCE(INDEX_LENGTH, 0)), 0)
+                     FROM information_schema.TABLES
+                     WHERE TABLE_SCHEMA = :base_datos
+                       AND TABLE_TYPE = \'BASE TABLE\''
+                );
+                $consultaTamano->execute(['base_datos' => $nombreActual]);
+                $tamanoConsultado = $consultaTamano->fetchColumn();
+                if ($tamanoConsultado === false) {
+                    throw new \RuntimeException('No se pudo leer el tamaño de las tablas.');
+                }
+                $tamanoBytes = (float) $tamanoConsultado;
+                $tamanoDisponible = true;
+            } catch (\Throwable $errorMetadatos) {
+                try {
+                    $consultaTablas = $pdo->query('SHOW TABLE STATUS');
+                    if ($consultaTablas === false) {
+                        throw new \RuntimeException('El servidor no devolvió el estado de las tablas.');
+                    }
+
+                    $tamanoAlternativo = 0.0;
+                    foreach ($consultaTablas->fetchAll(PDO::FETCH_ASSOC) as $tabla) {
+                        $tamanoAlternativo += (float) ($tabla['Data_length'] ?? 0)
+                            + (float) ($tabla['Index_length'] ?? 0);
+                    }
+                    $tamanoBytes = $tamanoAlternativo;
+                    $tamanoDisponible = true;
+                } catch (\Throwable $errorAlternativo) {
+                    error_log(
+                        'No se pudo consultar el tamaño de ' . $nombreBD . ': '
+                        . $errorMetadatos->getMessage() . ' / ' . $errorAlternativo->getMessage()
+                    );
+                    $mensaje = 'Conexión activa; el hosting no permite consultar el tamaño.';
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('No se pudo consultar la conexión de ' . $nombreBD . ': ' . $e->getMessage());
+            $mensaje = 'No se pudo consultar esta conexión.';
         }
 
-        $fin = microtime(true);
-        $tiempoRespuestaMs = round(($fin - $inicio) * 1000);
-
         return [
-            'nombre'       => $nombreBD,
-            'activa'       => $activa,
-            'tamano_bytes' => (float)$tamanoBytes,
-            'latencia_ms'  => $tiempoRespuestaMs
+            'nombre' => $nombreBD,
+            'activa' => $activa,
+            'tamano_bytes' => $tamanoBytes,
+            'tamano_disponible' => $tamanoDisponible,
+            'latencia_ms' => $tiempoRespuestaMs,
+            'mensaje' => $mensaje,
         ];
     }
 
-    public function obtenerInfoBDNegocio() {
+    public function obtenerInfoBDNegocio(): array
+    {
         try {
-            $conex = $this->getConex1();
-            return $this->obtenerInfoBDConexion($conex, 'lovemakeupbd1');
-        } catch (Exception $e) {
-            return [
-                'nombre'       => 'lovemakeupbd1',
-                'activa'       => false,
-                'tamano_bytes' => 0,
-                'latencia_ms'  => 0
-            ];
+            return $this->obtenerInfoBDConexion($this->getConex1(), DB_NAME_1);
+        } catch (\Throwable $e) {
+            error_log('No se pudo abrir la conexión a la base de datos de negocio: ' . $e->getMessage());
+            return $this->obtenerInfoBDNoDisponible(DB_NAME_1);
         }
     }
 
-    public function obtenerInfoBDSeguridad() {
+    public function obtenerInfoBDSeguridad(): array
+    {
         try {
-            $conex = $this->getConex2();
-            return $this->obtenerInfoBDConexion($conex, 'lovemakeupbds2');
-        } catch (Exception $e) {
-            return [
-                'nombre'       => 'lovemakeupbds2',
-                'activa'       => false,
-                'tamano_bytes' => 0,
-                'latencia_ms'  => 0
-            ];
+            return $this->obtenerInfoBDConexion($this->getConex2(), DB_NAME_2);
+        } catch (\Throwable $e) {
+            error_log('No se pudo abrir la conexión a la base de datos de seguridad: ' . $e->getMessage());
+            return $this->obtenerInfoBDNoDisponible(DB_NAME_2);
         }
+    }
+
+    private function obtenerInfoBDNoDisponible(string $nombreBD): array
+    {
+        return [
+            'nombre' => $nombreBD,
+            'activa' => false,
+            'tamano_bytes' => null,
+            'tamano_disponible' => false,
+            'latencia_ms' => null,
+            'mensaje' => 'No se pudo abrir la conexión.',
+        ];
     }
 
 

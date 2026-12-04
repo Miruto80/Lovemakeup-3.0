@@ -150,10 +150,10 @@
                 <div class="col-8">
                   <div class="numbers">
                     <p class="text-sm mb-0 text-uppercase font-weight-bold">Último Backup</p>
-                    <h5 class="font-weight-bolder mb-0 text-truncate text-success" title="backup_db_2026_09_14.sql">
-                      backup_db_2026.sql
+                    <h5 id="ultimo-backup-nombre" class="font-weight-bolder mb-0 text-truncate text-success" title="Consultando carpeta de respaldos">
+                      Consultando...
                     </h5>
-                    <p class="text-xs text-white mt-1 mb-0">Generado con éxito</p>
+                    <p id="ultimo-backup-estado" class="text-xs text-white mt-1 mb-0">Buscando el último archivo...</p>
                   </div>
                 </div>
                 <div class="col-4 d-flex justify-content-end align-items-start">
@@ -166,7 +166,7 @@
               <div class="mt-3 border-top pt-2">
                 <p class="text-xs text-white mb-0 d-flex justify-content-between align-items-center">
                   <span><i class="ni ni-archive-2 me-1"></i> Tamaño:</span>
-                  <strong class="text-success">245.8 MB</strong>
+                  <strong id="ultimo-backup-tamano" class="text-success">—</strong>
                 </p>
               </div>
             </div>
@@ -215,6 +215,7 @@
                   </h5>
                 </div>
               </div>
+              <p id="bd-negocio-info" class="small text-warning mt-2 mb-0 d-none"></p>
             
             </div>
           </div>
@@ -255,6 +256,7 @@
                   </h5>
                 </div>
               </div>
+              <p id="bd-seguridad-info" class="small text-warning mt-2 mb-0 d-none"></p>
 
             </div>
           </div>
@@ -273,9 +275,12 @@
 
 <script>
 $(document).ready(function() {
+    let metricasCargando = false;
 
     //  convertir Bytes a KB MB  GB con formato legible
     function formatearUnidades(bytes) {
+        bytes = Number(bytes);
+        if (!Number.isFinite(bytes) || bytes < 0) return 'No disponible';
         if (bytes === 0) return '0 Bytes';
         const k = 1024;
         const unidades = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
@@ -301,17 +306,47 @@ $(document).ready(function() {
 
         // Tamaño formateado en KB, MB o GB
         $('#' + prefix + '-tamano').html(
-            `<i class="fa-solid fa-folder text-primary me-1"></i> ${formatearUnidades(datos.tamano_bytes)}`
+            `<i class="fa-solid fa-folder text-primary me-1"></i> ${
+                datos.tamano_disponible ? formatearUnidades(datos.tamano_bytes) : 'No disponible'
+            }`
         );
 
         // Tiempo de respuesta / Latencia
         $('#' + prefix + '-latencia').html(
-            `<i class="fa-solid fa-signal text-success me-1"></i> ${datos.latencia_ms} ms`
+            `<i class="fa-solid fa-signal text-success me-1"></i> ${
+                datos.latencia_ms === null ? 'No disponible' : datos.latencia_ms + ' ms'
+            }`
+        );
+
+        const $info = $('#' + prefix + '-info');
+        if (datos.mensaje) {
+            $info.text(datos.mensaje).removeClass('d-none');
+        } else {
+            $info.text('').addClass('d-none');
+        }
+    }
+
+    function actualizarTarjetaBackup(datos) {
+        const existe = datos && datos.disponible && datos.nombre;
+        const nombre = existe ? datos.nombre : 'Sin respaldos';
+        $('#ultimo-backup-nombre').text(nombre).attr('title', nombre);
+        $('#ultimo-backup-estado').text(
+            datos && datos.fecha
+                ? datos.fecha + ' · ' + datos.mensaje
+                : (datos && datos.mensaje ? datos.mensaje : 'No se pudo consultar la carpeta de respaldos.')
+        );
+        $('#ultimo-backup-tamano').text(
+            existe && datos.tamano_bytes !== null
+                ? formatearUnidades(datos.tamano_bytes)
+                : 'No disponible'
         );
     }
 
     // AJAX para consultar el controlador
     function cargarMetricasServidor() {
+        if (metricasCargando) return;
+        metricasCargando = true;
+
         $.ajax({
             async: true,
             url: '',
@@ -354,9 +389,9 @@ $(document).ready(function() {
                 if (metricas.mensaje_advertencia) {
                     if ($('#alerta-hosting').length === 0) {
                         $('.row').first().before(`
-                            <div id="alerta-hosting" class="alert alert-warning text-white alert-dismissible fade show" role="alert">
-                                <span class="alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                                <span class="alert-text"><strong>Modo Hosting:</strong> ${metricas.mensaje_advertencia}</span>
+                            <div id="alerta-hosting" class="root-notice root-notice-warning text-white mb-3" role="alert">
+                                <span><i class="fa-solid fa-triangle-exclamation"></i></span>
+                                <span><strong>Modo Hosting:</strong> ${metricas.mensaje_advertencia}</span>
                             </div>
                         `);
                     }
@@ -364,17 +399,20 @@ $(document).ready(function() {
 
                 actualizarTarjetaBD('bd-negocio', respuesta.bd_negocio);
                 actualizarTarjetaBD('bd-seguridad', respuesta.bd_seguridad);
+                actualizarTarjetaBackup(respuesta.ultimo_backup);
             },
             error: function(xhr, estado, error) {
                 console.error("Error al obtener los datos del servidor:", error);
+            },
+            complete: function() {
+                metricasCargando = false;
             }
         });
     }
 
-   
     cargarMetricasServidor();
 
-    setInterval(cargarMetricasServidor, 3000);
+    setInterval(cargarMetricasServidor, 30000);
 });
 </script>
 </body>

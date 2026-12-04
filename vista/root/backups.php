@@ -15,6 +15,7 @@ $badgeEstado = [
 <html lang="es">
 <head>
   <?php include 'vista/complementos/head_root.php' ?>
+  <meta name="csrf-token" content="<?php echo $escapar($csrfToken) ?>">
   <title>Backups del Sistema | LoveMakeup</title>
   <style>
     #myTable_wrapper,
@@ -29,11 +30,20 @@ $badgeEstado = [
     #myTable th {
       vertical-align: middle;
     }
-    .backup-command {
-      display: block;
-      overflow-wrap: anywhere;
-      white-space: normal;
-      color: #ffd2e8;
+    .backup-notice {
+      padding: 1rem;
+      border-radius: .5rem;
+      background-color: #1e1e1e;
+      color: #f3f3f3;
+    }
+    .backup-notice-error {
+      border-left: 4px solid #dc3545;
+    }
+    .backup-notice-info {
+      border-left: 4px solid #0dcaf0;
+    }
+    .backup-notice-success {
+      border-left: 4px solid #198754;
     }
   </style>
 </head>
@@ -59,21 +69,26 @@ $badgeEstado = [
 
   <div class="container-fluid py-4">
     <?php if ($errorBackups !== null): ?>
-      <div class="alert alert-danger" role="alert"><?php echo $escapar($errorBackups) ?></div>
+      <div class="backup-notice backup-notice-error mb-3" role="alert"><?php echo $escapar($errorBackups) ?></div>
     <?php endif; ?>
 
     <div class="row g-3 mb-4">
-      <div class="col-12 col-xl-8">
-        <div class="card div-principal h-100">
+      <div class="col-12">
+        <div class="card div-principal">
           <div class="card-body">
-            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-3">
               <div>
-                <h4 class="text-white mb-1"><i class="fas fa-hard-drive texto-rosa me-2" aria-hidden="true"></i>Política semanal</h4>
-                <p class="text-white-50 mb-0">Cada día usa la acción definida en passconfig.env. Los incrementales continúan la cadena secuencial por binlog.</p>
+                <h4 class="text-white mb-1"><i class="fas fa-hard-drive texto-rosa me-2" aria-hidden="true"></i>Backups</h4>
+                <p class="text-white-50 mb-0">Gestiona los respaldos programados y manuales del sistema</p>
               </div>
-              <span class="badge <?php echo $escapar($badgeEstado[0]) ?> align-self-start align-self-sm-center">
-                <?php echo $escapar($badgeEstado[1]) ?>
-              </span>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge <?php echo $escapar($badgeEstado[0]) ?>" id="backup-status-badge">
+                  <?php echo $escapar($badgeEstado[1]) ?>
+                </span>
+                <button type="button" class="btn btn-primary btn-sm mb-0" id="manual-backup">
+                  <i class="fas fa-play me-1" aria-hidden="true"></i>Hacer respaldo ahora
+                </button>
+              </div>
             </div>
             <p class="mb-1 text-white">
               Última ejecución:
@@ -92,17 +107,8 @@ $badgeEstado = [
                 </div>
               <?php endforeach; ?>
             </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-12 col-xl-4">
-        <div class="card div-principal h-100">
-          <div class="card-body">
-            <h5 class="text-white"><i class="fas fa-shield-halved texto-rosa me-2" aria-hidden="true"></i>Bloqueo de escrituras</h5>
-            <p class="text-white-50 mb-0">
-              Durante el respaldo se rechazan temporalmente las solicitudes de escritura de esta aplicación.
-              No se bloquean clientes externos conectados directamente a MySQL.
-            </p>
+            <div class="backup-notice d-none mt-3 mb-0" id="manual-backup-message" role="status" aria-live="polite"></div>
+           
           </div>
         </div>
       </div>
@@ -155,33 +161,10 @@ $badgeEstado = [
       </div>
     </div>
 
-    <div class="row">
-      <div class="col-12">
-        <div class="card div-principal mb-4">
-          <div class="card-body">
-            <h5 class="text-white"><i class="fas fa-clock texto-rosa me-2" aria-hidden="true"></i>Activar ejecución automática</h5>
-            <p class="text-white-50">El mismo ejecutor se usa en los dos entornos. Programa su ejecución diaria a las 23:00 y configura la zona horaria del scheduler igual a APP_TIMEZONE. El tipo de cada día se puede cambiar en passconfig.env.</p>
-            <p class="text-white-50">Para restaurar, importa el respaldo FULL más reciente y aplica los incrementales posteriores en orden cronológico para cada base. Un día configurado como FULL inicia una nueva cadena.</p>
-            <div class="mb-3">
-              <strong class="text-white">Windows / XAMPP — acción del Programador de tareas:</strong>
-              <code class="backup-command"><?php echo $escapar($comandoWindows) ?></code>
-              <small class="d-block text-white-50 mt-1">También puedes configurar como acción el archivo scripts/run_database_backups_xampp.cmd.</small>
-            </div>
-            <div>
-              <strong class="text-white">Hostinger — comando de cron:</strong>
-              <code class="backup-command"><?php echo $escapar($comandoHostinger) ?></code>
-              <small class="d-block text-white-50 mt-1">Sustituye USUARIO/DOMINIO por la ruta real de tu cuenta y programa el cron para las 23:00.</small>
-            </div>
-            <div class="alert alert-warning mt-3 mb-0" role="alert">
-              Se requiere proc_open, mysqldump/mysqlbinlog accesibles, binlogs habilitados en formato ROW y permisos SHOW MASTER STATUS/SHOW BINARY LOGS. Si Hostinger compartido no ofrece estas capacidades, la ejecución fallará explícitamente y no guardará un incremental falso.
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 
   <?php include 'vista/complementos/footer_root.php' ?>
   <script src="assets/js/demo/datatables-demo.js"></script>
+  <script src="assets/js/backups.js?v=<?php echo filemtime(__DIR__ . '/../../assets/js/backups.js') ?>"></script>
 </body>
 </html>
