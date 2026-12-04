@@ -30,6 +30,21 @@ $badgeEstado = [
     #myTable th {
       vertical-align: middle;
     }
+    .backup-notice {
+      padding: 1rem;
+      border-radius: .5rem;
+      background-color: #1e1e1e;
+      color: #f3f3f3;
+    }
+    .backup-notice-error {
+      border-left: 4px solid #dc3545;
+    }
+    .backup-notice-info {
+      border-left: 4px solid #0dcaf0;
+    }
+    .backup-notice-success {
+      border-left: 4px solid #198754;
+    }
   </style>
 </head>
 <body class="g-sidenav-show bg-gray-100 dic">
@@ -54,7 +69,7 @@ $badgeEstado = [
 
   <div class="container-fluid py-4">
     <?php if ($errorBackups !== null): ?>
-      <div class="alert alert-danger" role="alert"><?php echo $escapar($errorBackups) ?></div>
+      <div class="backup-notice backup-notice-error mb-3" role="alert"><?php echo $escapar($errorBackups) ?></div>
     <?php endif; ?>
 
     <div class="row g-3 mb-4">
@@ -92,8 +107,8 @@ $badgeEstado = [
                 </div>
               <?php endforeach; ?>
             </div>
-            <div class="alert d-none mt-3 mb-0" id="manual-backup-message" role="status" aria-live="polite"></div>
-            <small class="d-block text-white-50 mt-2">El botón ejecuta ahora el tipo configurado para el día actual. El cron automático diario permanece activo por separado.</small>
+            <div class="backup-notice d-none mt-3 mb-0" id="manual-backup-message" role="status" aria-live="polite"></div>
+           
           </div>
         </div>
       </div>

@@ -389,9 +389,9 @@ $(document).ready(function() {
                 if (metricas.mensaje_advertencia) {
                     if ($('#alerta-hosting').length === 0) {
                         $('.row').first().before(`
-                            <div id="alerta-hosting" class="alert alert-warning text-white alert-dismissible fade show" role="alert">
-                                <span class="alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                                <span class="alert-text"><strong>Modo Hosting:</strong> ${metricas.mensaje_advertencia}</span>
+                            <div id="alerta-hosting" class="root-notice root-notice-warning text-white mb-3" role="alert">
+                                <span><i class="fa-solid fa-triangle-exclamation"></i></span>
+                                <span><strong>Modo Hosting:</strong> ${metricas.mensaje_advertencia}</span>
                             </div>
                         `);
                     }

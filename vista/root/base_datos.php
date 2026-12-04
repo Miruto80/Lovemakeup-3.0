@@ -35,9 +35,9 @@ $claveBaseDatos = $diccionario['baseDatos'];
 
   <div class="container-fluid py-4">
     <?php if ($errorBaseDatos !== null): ?>
-      <div class="alert alert-danger" role="alert"><?php echo $escapar($errorBaseDatos) ?></div>
+      <div class="root-notice root-notice-error mb-3" role="alert"><?php echo $escapar($errorBaseDatos) ?></div>
     <?php endif; ?>
-    <div class="alert alert-danger d-none" id="diccionarioError" role="alert"></div>
+    <div class="root-notice root-notice-error d-none mb-3" id="diccionarioError" role="alert"></div>
 
     <div class="card div-principal shadow-sm mb-4">
       <div class="card-body">

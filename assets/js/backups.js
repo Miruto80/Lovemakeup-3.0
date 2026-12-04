@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     button.disabled = true;
     button.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Respaldando...';
-    message.className = 'alert alert-info mt-3 mb-0';
+    message.className = 'backup-notice backup-notice-info mt-3 mb-0';
     message.textContent = 'El respaldo está en proceso. Las escrituras de la aplicación se rechazarán temporalmente; habrá que reintentarlas al finalizar.';
 
     const body = new FormData();
@@ -46,13 +46,13 @@ document.addEventListener('DOMContentLoaded', function () {
         throw new Error(result.message || 'No se pudo completar el respaldo.');
       }
 
-      message.className = 'alert alert-success mt-3 mb-0';
+      message.className = 'backup-notice backup-notice-success mt-3 mb-0';
       message.textContent = result.message + ' Tipo: ' + result.type + '. Actualizando la lista...';
       window.setTimeout(function () {
         window.location.reload();
       }, 1200);
     } catch (error) {
-      message.className = 'alert alert-danger mt-3 mb-0';
+      message.className = 'backup-notice backup-notice-error mt-3 mb-0';
       message.textContent = error.message || 'No se pudo completar el respaldo.';
       button.disabled = false;
       button.innerHTML = '<i class="fas fa-play me-1" aria-hidden="true"></i>Hacer respaldo ahora';

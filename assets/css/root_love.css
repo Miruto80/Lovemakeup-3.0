@@ -30,6 +30,21 @@ label{
   border: none;
 }
 
+.root-notice{
+  padding: 1rem;
+  border-radius: .5rem;
+  background-color: #1E1E1E;
+  color: #F3F3F3;
+}
+
+.root-notice-error{
+  border-left: 4px solid #dc3545;
+}
+
+.root-notice-warning{
+  border-left: 4px solid #ffc107;
+}
+
 .dic{
     background-color: #121212 !important;
     color: #F5E8D8 !important;

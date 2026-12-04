@@ -40,7 +40,7 @@
           </div>
 
           <div class="card-body dic">
-            <div id="logsError" class="alert alert-danger d-none" role="alert"></div>
+            <div id="logsError" class="root-notice root-notice-error d-none mb-3" role="alert"></div>
             <div id="logsLoading" class="text-center text-muted py-3 d-none" role="status">
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
               Cargando logs...
@@ -64,7 +64,7 @@
                     </button>
                   </div>
                   <div class="card-body div-principal">
-                    <div id="logPreviewNotice" class="alert alert-warning py-2 d-none div-principal" role="status">
+                    <div id="logPreviewNotice" class="root-notice root-notice-warning py-2 d-none" role="status">
                       Vista previa limitada a las últimas 512 KB. Descarga el archivo para ver el contenido completo.
                     </div>
                     <pre id="logPreview" class="bg-light border rounded p-3 mb-0 dic" style="min-height: 18rem; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;">Selecciona un archivo de la lista.</pre>
